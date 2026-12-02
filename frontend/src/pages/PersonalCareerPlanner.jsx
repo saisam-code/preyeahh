@@ -26,7 +26,7 @@ import { getStudentGoals } from "../services/studentService.js";
 import { getStudentProjects } from "../services/studentDevelopmentService.js";
 import { usePlannerEntities } from "../context/QuickAddContext.jsx";
 import { getPlannerTabView } from "./PersonalCareerPlanner.logic.js";
-import { notifyPlannerUpdated, subscribePlannerUpdates } from "../services/plannerEntityCache.js";
+import { subscribePlannerUpdates } from "../services/plannerEntityCache.js";
 
 const VIEWS = [
   { id: "today", label: "Today" },
@@ -43,7 +43,7 @@ export default function PersonalCareerPlanner() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("today");
   const [generating, setGenerating] = useState(false);
-  const { goals: sharedGoals, projects: sharedProjects } = usePlannerEntities();
+  const { projects: sharedProjects } = usePlannerEntities();
 
   const loadPlan = async () => {
     try {
@@ -135,15 +135,6 @@ export default function PersonalCareerPlanner() {
   }
   const weekTasks = plan?.tasks?.filter((t) => weekDates.includes(t.scheduledDate)) || [];
   const activeView = getPlannerTabView(activeTab);
-  const displayGoals = sharedGoals?.length
-    ? sharedGoals.map((goal) => ({
-      ...goal,
-      title: goal.goalTitle,
-      goalType: { PRIMARY: "Primary", ALTERNATIVE: "Alternative", EXPLORING: "Exploring", INTEREST: "Exploring" }[goal.type] || "Exploring",
-      status: goal.status === "ACTIVE" ? "Active" : goal.status,
-      targetTimeline: goal.type === "PRIMARY" ? "3 years" : "Explore and compare",
-    }))
-    : plan?.goals || [];
   const displayProjects = sharedProjects ?? plan?.projects ?? [];
 
   // Month calculation (all days of current month)
@@ -507,198 +498,6 @@ export default function PersonalCareerPlanner() {
         </div>
       )}
 
-      {/* ── ADD PROJECT / PROOF MODAL ── */}
-      {showProjectModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card" style={{ maxWidth: 520, padding: "1.5rem" }}>
-            <h3 style={{ margin: "0 0 1rem" }}>Add Project or Proof</h3>
-            <form onSubmit={handleCreateProject}>
-              <div className="form-group">
-                <label>Project title</label>
-                <input value={projectForm.title} onChange={(e) => setProjectForm((current) => ({ ...current, title: e.target.value }))} required />
-              </div>
-              <div className="form-group">
-                <label>Description</label>
-                <textarea value={projectForm.description} onChange={(e) => setProjectForm((current) => ({ ...current, description: e.target.value }))} style={{ minHeight: 80 }} />
-              </div>
-              <div className="form-group">
-                <label>Career relevance</label>
-                <input value={projectForm.careerRelevance} onChange={(e) => setProjectForm((current) => ({ ...current, careerRelevance: e.target.value }))} placeholder="How does this support your career goal?" />
-              </div>
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Skills used (comma separated)</label>
-                  <input value={projectForm.skillsUsed} onChange={(e) => setProjectForm((current) => ({ ...current, skillsUsed: e.target.value }))} />
-                </div>
-                <div className="form-group">
-                  <label>Project type</label>
-                  <select value={projectForm.projectType} onChange={(e) => setProjectForm((current) => ({ ...current, projectType: e.target.value }))}>
-                    <option>Personal</option><option>Academic</option><option>Career Experiment</option><option>Technical</option><option>Creative</option><option>Competition</option><option>Internship</option>
-                  </select>
-                </div>
-              </div>
-              <div className="form-row">
-                <div className="form-group"><label>Live URL</label><input value={projectForm.liveUrl} onChange={(e) => setProjectForm((current) => ({ ...current, liveUrl: e.target.value }))} /></div>
-                <div className="form-group"><label>Repository URL</label><input value={projectForm.repoUrl} onChange={(e) => setProjectForm((current) => ({ ...current, repoUrl: e.target.value }))} /></div>
-              </div>
-              <label style={{ display: "flex", alignItems: "flex-start", gap: "0.6rem", marginBottom: "1rem" }}>
-                <input type="checkbox" checked={projectForm.isPublicOnPortfolio} onChange={(e) => setProjectForm((current) => ({ ...current, isPublicOnPortfolio: e.target.checked }))} />
-                Share this project publicly on my portfolio
-              </label>
-              <div className="modal-actions" style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
-                <button type="button" className="btn btn-outline" onClick={() => setShowProjectModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save Proof</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── ADD TASK MODAL ── */}
-      {showAddModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card" style={{ maxWidth: 460, padding: "1.5rem" }}>
-            <h3 style={{ margin: "0 0 1rem" }}>Add Activity to Schedule</h3>
-            <form onSubmit={handleAddTask}>
-              <div className="form-group">
-                <label>Task Title</label>
-                <input
-                  type="text"
-                  value={taskTitle}
-                  onChange={(e) => setTaskTitle(e.target.value)}
-                  placeholder="e.g. Practice Linked List problems"
-                  required
-                />
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Category</label>
-                  <select value={taskCategory} onChange={(e) => setTaskCategory(e.target.value)}>
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label>Priority</label>
-                  <select value={taskPriority} onChange={(e) => setTaskPriority(e.target.value)}>
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Date</label>
-                  <input type="date" value={taskDate} onChange={(e) => setTaskDate(e.target.value)} required />
-                </div>
-                <div className="form-group">
-                  <label>Duration (mins)</label>
-                  <input type="number" min={15} max={240} value={taskDuration} onChange={(e) => setTaskDuration(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="modal-actions" style={{ marginTop: "1.25rem", display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
-                <button type="button" className="btn btn-outline" onClick={() => setShowAddModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save Activity</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── ADD GOAL MODAL ── */}
-      {showGoalModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card" style={{ maxWidth: 450, padding: "1.5rem" }}>
-            <h3 style={{ margin: "0 0 1rem" }}>Add Career Goal</h3>
-            <form onSubmit={handleCreateGoal}>
-              <div className="form-group">
-                <label>Career Goal Title</label>
-                <input
-                  type="text"
-                  value={newGoalTitle}
-                  onChange={(e) => setNewGoalTitle(e.target.value)}
-                  placeholder="e.g. AI Research Scientist"
-                  required
-                />
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Goal Type</label>
-                  <select value={newGoalType} onChange={(e) => setNewGoalType(e.target.value)}>
-                    <option value="Primary">Primary</option>
-                    <option value="Alternative">Alternative</option>
-                    <option value="Exploring">Exploring</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label>Target Timeline</label>
-                  <input type="text" value={newGoalTimeline} onChange={(e) => setNewGoalTimeline(e.target.value)} placeholder="e.g. 3 years" />
-                </div>
-              </div>
-
-              <div className="modal-actions" style={{ marginTop: "1.25rem", display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
-                <button type="button" className="btn btn-outline" onClick={() => setShowGoalModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Add Goal</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── ADD DEADLINE MODAL ── */}
-      {showDeadlineModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card" style={{ maxWidth: 450, padding: "1.5rem" }}>
-            <h3 style={{ margin: "0 0 1rem" }}>Register Exam or Target Deadline</h3>
-            <form onSubmit={handleCreateDeadline}>
-              <div className="form-group">
-                <label>Examination / Target Title</label>
-                <input
-                  type="text"
-                  value={deadlineTitle}
-                  onChange={(e) => setDeadlineTitle(e.target.value)}
-                  placeholder="e.g. UPSC CSE Prelims 2026, GATE CS, Semester 6 Finals"
-                  required
-                />
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Category</label>
-                  <select value={deadlineCategory} onChange={(e) => setDeadlineCategory(e.target.value)}>
-                    <option value="University Exam">University Exam</option>
-                    <option value="Competitive Exam">Competitive Exam</option>
-                    <option value="Entrance Exam">Entrance Exam</option>
-                    <option value="Certification">Certification</option>
-                    <option value="Internship Deadline">Internship Deadline</option>
-                    <option value="Scholarship">Scholarship</option>
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label>Target Date</label>
-                  <input
-                    type="date"
-                    value={deadlineDate}
-                    onChange={(e) => setDeadlineDate(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="modal-actions" style={{ marginTop: "1.25rem", display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
-                <button type="button" className="btn btn-outline" onClick={() => setShowDeadlineModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save Deadline</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

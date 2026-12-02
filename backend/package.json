@@ -17,6 +17,11 @@
     "migrate:catalog-split": "node scripts/migrateCatalogSplit.js",
     "migrate:career-goals": "node scripts/migrateCareerGoals.js",
     "migrate:planner-split": "node scripts/migratePlannerSplit.js",
+    "migrate:institution-codes": "node scripts/migrateInstitutionAssociationCodes.js",
+    "migrate:role-institution-scope": "node scripts/migrateRoleInstitutionScope.js",
+    "migrate:career-domains": "node scripts/migrateCareerDomains.js",
+    "import:sources": "node scripts/importSourceResources.js",
+    "prune:resources": "node scripts/pruneResources.js",
     "verify:catalog-references": "node scripts/verifyCatalogReferences.js"
   },
   "dependencies": {
