@@ -1,7 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
 import Student from "../models/Student.js";
-import Role from "../models/Role.js";
-import Branch from "../models/Branch.js";
 import RoleInterest from "../models/RoleInterest.js";
 import StudentGoal from "../models/StudentGoal.js";
 import ApiError from "../utils/ApiError.js";
@@ -10,6 +8,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import { verifyRefreshToken, issueTokens, clearRefreshCookie } from "../services/tokenService.js";
 import * as profileService from "../services/profileService.js";
 import { requestMembershipByAssociationCode } from "../services/institutionService.js";
+import { findCareerRoleById, getCatalogModel } from "../repositories/catalogRepository.js";
 
 export const loginStudent = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
@@ -71,7 +70,7 @@ export const getStudentGoals = asyncHandler(async (req, res) => {
 
 export const changeStudentGoal = asyncHandler(async (req, res) => {
   const { roleId, goalTitle, type = "EXPLORING", status = "ACTIVE", origin = "DISCOVERY", changeReason = "", previousGoalTitle = "" } = req.body;
-  const role = roleId ? await Role.findById(roleId) : null;
+  const role = roleId ? await findCareerRoleById(roleId) : null;
   if (roleId && !role) throw ApiError.notFound("Career role not found");
   const title = typeof goalTitle === "string" ? goalTitle.trim() : role?.title || "";
   if (!title) throw ApiError.badRequest("Goal title is required");
@@ -130,7 +129,7 @@ export const getInterestForRole = asyncHandler(async (req, res) => {
 
 export const recordInterest = asyncHandler(async (req, res) => {
   const { roleId, committed } = req.body;
-  const role = await Role.findById(roleId);
+  const role = await findCareerRoleById(roleId);
   if (!role) throw ApiError.notFound("Role not found");
   const interest = await RoleInterest.findOneAndUpdate(
     { student: req.user.id, role: role._id },
@@ -211,7 +210,8 @@ export const completeGoogleOnboarding = asyncHandler(async (req, res) => {
   const normalizedBranch = typeof branch === "string" ? branch.trim().toUpperCase() : "";
 
   if (normalizedBranch) {
-    const existingBranch = await Branch.findOne({ name: normalizedBranch });
+    const BranchCatalog = getCatalogModel("Branch");
+    const existingBranch = await BranchCatalog.findOne({ name: normalizedBranch });
     if (!existingBranch) throw ApiError.badRequest("Invalid branch");
     student.branch = normalizedBranch;
   } else {

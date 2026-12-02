@@ -1,9 +1,9 @@
 import Guide from "../models/Guide.js";
-import Role from "../models/Role.js";
 import RoleInterest from "../models/RoleInterest.js";
 import MentorshipConversation from "../models/MentorshipConversation.js";
 import { InstitutionMembership } from "../models/Institution.js";
 import ApiError from "../utils/ApiError.js";
+import { findCareerRoleById } from "../repositories/catalogRepository.js";
 
 function idOf(value) {
   return value?._id?.toString() || value?.toString() || "";
@@ -40,7 +40,7 @@ function conversationDto(conversation) {
 }
 
 async function getCommittedRole(student, roleId) {
-  const role = await Role.findById(roleId);
+  const role = await findCareerRoleById(roleId);
   if (!role) throw ApiError.notFound("Role not found");
   return role;
 }

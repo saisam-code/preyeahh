@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 
 const limitFor = (value) => Math.min(Math.max(Number.parseInt(value, 10) || 20, 1), 50);
 
@@ -15,11 +16,11 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const categoryValue = (value) => typeof value === "string" ? value.trim().slice(0, 120) : "";
 
 export const getExploreDomains = asyncHandler(async (req, res) => {
-  const CareerDomain = mongoose.model("CareerDomain");
-  const Role = mongoose.model("Role");
+  const CareerDomain = getCatalogModel("CareerDomain");
+  const Role = getCatalogModel("CareerRole");
   const domains = await CareerDomain.find().sort({ displayOrder: 1, name: 1 }).lean();
   const counts = await Role.aggregate([
-    { $match: { domainId: { $ne: null } } },
+    { $match: { domainId: { $ne: null }, isPublished: true, isArchived: { $ne: true } } },
     { $group: { _id: "$domainId", count: { $sum: 1 } } },
   ]);
   const countById = new Map(counts.map((item) => [String(item._id), item.count]));
@@ -31,15 +32,15 @@ export const getExploreDomains = asyncHandler(async (req, res) => {
 });
 
 export const getExploreDomain = asyncHandler(async (req, res) => {
-  const CareerDomain = mongoose.model("CareerDomain");
-  const CareerSubdomain = mongoose.model("CareerSubdomain");
-  const Role = mongoose.model("Role");
+  const CareerDomain = getCatalogModel("CareerDomain");
+  const CareerSubdomain = getCatalogModel("CareerSubdomain");
+  const Role = getCatalogModel("CareerRole");
   const domain = await CareerDomain.findOne({ slug: req.params.slug }).lean();
   if (!domain) return res.status(404).json(new ApiResponse(404, null, "Domain not found"));
-  const subdomains = await CareerSubdomain.find({ domainId: domain._id }).sort({ displayOrder: 1, name: 1 }).lean();
+  const subdomains = await CareerSubdomain.find({ domainId: domain._id, isArchived: { $ne: true } }).sort({ displayOrder: 1, name: 1 }).lean();
   const subdomainIds = subdomains.map((item) => item._id);
   const counts = await Role.aggregate([
-    { $match: { subdomainId: { $in: subdomainIds } } },
+    { $match: { subdomainId: { $in: subdomainIds }, isPublished: true, isArchived: { $ne: true } } },
     { $group: { _id: "$subdomainId", count: { $sum: 1 } } },
   ]);
   const countById = new Map(counts.map((item) => [String(item._id), item.count]));
@@ -73,12 +74,14 @@ export const buildExploreRoleFilter = (query) => {
 };
 
 export const getExploreRoles = asyncHandler(async (req, res) => {
-  const Role = mongoose.model("Role");
+  const Role = getCatalogModel("CareerRole");
   const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
   const limit = limitFor(req.query.limit);
   const filter = buildExploreRoleFilter(req.query);
   if (req.query.q) filter.title = { $regex: escapeRegex(req.query.q.trim().slice(0, 100)), $options: "i" };
   if (req.query.stage) filter.educationStages = req.query.stage;
+  filter.isPublished = true;
+  filter.isArchived = { $ne: true };
   const [rows, total] = await Promise.all([
     Role.find(filter)
       .select("title slug description category educationStages verification reality subdomainId domainId")
@@ -95,10 +98,12 @@ export const getExploreRoles = asyncHandler(async (req, res) => {
 });
 
 export const getExploreResources = asyncHandler(async (req, res) => {
-  const Resource = mongoose.model("Resource");
+  const Resource = getCatalogModel("Resource");
   const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
   const limit = limitFor(req.query.limit);
   const filter = { isActive: true };
+  filter.isPublished = true;
+  filter.isArchived = { $ne: true };
   if (mongoose.isValidObjectId(req.query.domain)) filter.domainIds = new mongoose.Types.ObjectId(req.query.domain);
   if (mongoose.isValidObjectId(req.query.subdomain)) filter.subdomainIds = new mongoose.Types.ObjectId(req.query.subdomain);
   if (mongoose.isValidObjectId(req.query.role)) filter.roleIds = new mongoose.Types.ObjectId(req.query.role);
@@ -130,7 +135,7 @@ export const buildExploreOpportunityFilter = (query) => {
 };
 
 export const getExploreOpportunities = asyncHandler(async (req, res) => {
-  const Opportunity = mongoose.model("Opportunity");
+  const Opportunity = getCatalogModel("Opportunity");
   const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
   const limit = limitFor(req.query.limit);
   const filter = buildExploreOpportunityFilter(req.query);
@@ -143,10 +148,10 @@ export const getExploreOpportunities = asyncHandler(async (req, res) => {
 });
 
 export const getExploreGovernmentJobs = asyncHandler(async (req, res) => {
-  const GovernmentJob = mongoose.model("GovernmentJob");
+  const GovernmentJob = getCatalogModel("GovernmentJob");
   const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
   const limit = limitFor(req.query.limit);
-  const filter = { isActive: { $ne: false } };
+  const filter = { isActive: true, cmsStatus: "PUBLISHED", "verification.status": "VERIFIED OFFICIAL" };
   if (mongoose.isValidObjectId(req.query.domain)) filter.domainId = new mongoose.Types.ObjectId(req.query.domain);
   if (mongoose.isValidObjectId(req.query.subdomain)) filter.subdomainId = new mongoose.Types.ObjectId(req.query.subdomain);
   if (req.query.q) {

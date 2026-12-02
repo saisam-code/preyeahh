@@ -1,6 +1,4 @@
-import Role from "../models/Role.js";
 import { StudentExperiment, CareerComparison, StudentProject } from "../models/StudentDevelopment.js";
-import Opportunity from "../models/Opportunity.js";
 import PersonalCareerPlan from "../models/PersonalCareerPlan.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import ApiError from "../utils/ApiError.js";
@@ -8,6 +6,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import { chatCompletion } from "../services/groqService.js";
 import escapeRegex from "../utils/escapeRegex.js";
 import * as resourceService from "../services/resourceService.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 
 /**
  * GET /api/career-intelligence/roles
@@ -28,7 +27,9 @@ export const discoverCareers = asyncHandler(async (req, res) => {
     filter.$or = [{ title: re }, { description: re }, { domain: re }];
   }
 
-  const roles = await Role.find(filter).sort({ title: 1 }).lean();
+  const Role = getCatalogModel("CareerRole");
+  if (branch && branch !== "all") filter.branchTags = branch.toUpperCase();
+  const roles = await Role.find({ ...filter, isPublished: true, isArchived: { $ne: true } }).sort({ title: 1 }).lean();
 
   const parseSkillList = (value) => {
     if (Array.isArray(value)) return [...new Set(value.map((skill) => String(skill).trim()).filter(Boolean))];
@@ -110,7 +111,7 @@ export const discoverCareers = asyncHandler(async (req, res) => {
  * Returns verified reality, salary insights, risks, and financial breakdown
  */
 export const getCareerReality = asyncHandler(async (req, res) => {
-  const role = await Role.findById(req.params.id);
+  const role = await getCatalogModel("CareerRole").findById(req.params.id);
   if (!role) throw ApiError.notFound("Career role not found");
 
   const skillNames = (role.guidance?.skills || []).map((skill) => String(skill).trim()).filter(Boolean);
@@ -133,8 +134,13 @@ export const getCareerReality = asyncHandler(async (req, res) => {
 
   const opportunityFilter = {
     isActive: true,
-    domainsOrBranches: { $in: ["ALL", role.domain || "", role.branch || ""] },
+    $or: [
+      ...(role.domainId ? [{ domainIds: role.domainId }] : []),
+      ...(role.branch ? [{ branchTags: role.branch }] : []),
+      { geography: "ALL" },
+    ],
   };
+  const Opportunity = getCatalogModel("Opportunity");
   const opportunities = await Opportunity.find(opportunityFilter)
     .sort({ deadline: 1, createdAt: -1 })
     .limit(6)
@@ -168,7 +174,11 @@ export const compareCareers = asyncHandler(async (req, res) => {
     throw ApiError.badRequest("Please select between 2 and 5 careers to compare");
   }
 
-  const roles = await Role.find({ _id: { $in: roleIds } }).lean();
+  const roles = await getCatalogModel("CareerRole").find({
+    _id: { $in: roleIds },
+    isPublished: true,
+    isArchived: { $ne: true },
+  }).lean();
   if (roles.length < 2) throw ApiError.badRequest("At least 2 valid roles must be found");
 
   let aiAnalysis = "";

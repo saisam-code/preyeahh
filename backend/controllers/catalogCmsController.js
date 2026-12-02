@@ -1,5 +1,4 @@
-import { GovernmentJob, GovernmentNotification } from "../models/GovernmentCareer.js";
-import ExamCertification from "../models/ExamCertification.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
@@ -13,18 +12,18 @@ import {
 } from "../services/catalogCmsValidation.js";
 
 const MODEL_BY_TYPE = {
-  GovernmentJob,
-  GovernmentNotification,
-  EXAM: ExamCertification,
-  CERTIFICATION: ExamCertification,
+  GovernmentJob: "GovernmentJob",
+  GovernmentNotification: "GovernmentNotification",
+  EXAM: "ExamCertification",
+  CERTIFICATION: "ExamCertification",
 };
 
 const GOVERNMENT_TYPES = new Set(["GovernmentJob", "GovernmentNotification"]);
 
 function getModel(type) {
-  const model = MODEL_BY_TYPE[type];
-  if (!model) throw ApiError.badRequest("Unsupported catalog type");
-  return model;
+  const modelName = MODEL_BY_TYPE[type];
+  if (!modelName) throw ApiError.badRequest("Unsupported catalog type");
+  return getCatalogModel(modelName);
 }
 
 function currentAdminId(req) {

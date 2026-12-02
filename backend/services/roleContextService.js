@@ -1,5 +1,5 @@
-import Role from "../models/Role.js";
 import ApiError from "../utils/ApiError.js";
+import { findCareerRoleById } from "../repositories/catalogRepository.js";
 
 /**
  * Loads a Role and returns the slice of its human-curated guidance the AI
@@ -7,7 +7,7 @@ import ApiError from "../utils/ApiError.js";
  */
 export async function getRoleContext(roleId) {
   if (!roleId) return null;
-  const role = await Role.findById(roleId).lean();
+  const role = await findCareerRoleById(roleId);
   if (!role) throw ApiError.notFound("Role not found");
   return {
     id: role._id,

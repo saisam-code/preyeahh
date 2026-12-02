@@ -1,20 +1,20 @@
-import Branch from "../models/Branch.js";
-import CareerDomain from "../models/CareerDomain.js";
-import Role from "../models/Role.js";
 import Student from "../models/Student.js";
 import { Institution } from "../models/Institution.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 
 // GET /api/branches — public, powers index.html's branch cards & every register dropdown
 export const getBranches = asyncHandler(async (req, res) => {
+  const Branch = getCatalogModel("Branch");
   const filter = req.query.domainId ? { domainIds: req.query.domainId } : {};
   const branches = await Branch.find(filter).sort({ name: 1 });
   res.status(200).json(new ApiResponse(200, branches.map((b) => b.name), "Branches fetched"));
 });
 
 export const getManagedBranches = asyncHandler(async (req, res) => {
+  const Branch = getCatalogModel("Branch");
   const branches = await Branch.find()
     .sort({ name: 1 })
     .populate({ path: "domainIds", select: "name slug" });
@@ -22,6 +22,7 @@ export const getManagedBranches = asyncHandler(async (req, res) => {
 });
 
 async function validateDomainIds(domainIds = []) {
+  const CareerDomain = getCatalogModel("CareerDomain");
   const ids = [...new Set(domainIds.map(String))];
   const count = await CareerDomain.countDocuments({ _id: { $in: ids } });
   if (count !== ids.length) throw ApiError.badRequest("One or more career domains do not exist");
@@ -30,6 +31,7 @@ async function validateDomainIds(domainIds = []) {
 
 // POST /api/branches — admin only, mirrors doSaveBranch()
 export const createBranch = asyncHandler(async (req, res) => {
+  const Branch = getCatalogModel("Branch");
   const name = req.body.name.trim().toUpperCase();
   const existing = await Branch.findOne({ name });
   if (existing) throw ApiError.conflict("Branch already exists");
@@ -39,6 +41,8 @@ export const createBranch = asyncHandler(async (req, res) => {
 });
 
 export const updateBranchDomains = asyncHandler(async (req, res) => {
+  const Branch = getCatalogModel("Branch");
+  const Role = getCatalogModel("CareerRole");
   const name = req.params.name.trim().toUpperCase();
   const branch = await Branch.findOne({ name });
   if (!branch) throw ApiError.notFound("Branch not found");
@@ -66,6 +70,8 @@ export const updateBranchDomains = asyncHandler(async (req, res) => {
 
 // DELETE /api/branches/:name — admin only, no content cascade
 export const deleteBranch = asyncHandler(async (req, res) => {
+  const Branch = getCatalogModel("Branch");
+  const Role = getCatalogModel("CareerRole");
   const name = req.params.name.trim().toUpperCase();
   const branch = await Branch.findOne({ name });
   if (!branch) throw ApiError.notFound("Branch not found");

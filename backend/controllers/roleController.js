@@ -4,9 +4,6 @@ import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { assertGuideOwnsContent, contributorSnapshot, recordContentEdit } from "../utils/contentAuthorization.js";
 import escapeRegex from "../utils/escapeRegex.js";
-import CareerDomain from "../models/CareerDomain.js";
-import CareerSubdomain from "../models/CareerSubdomain.js";
-import Branch from "../models/Branch.js";
 import { resolveCareerDomain } from "../utils/resolveCareerDomain.js";
 import { Institution } from "../models/Institution.js";
 import mongoose from "mongoose";
@@ -16,11 +13,33 @@ import {
   isCatalogResourcesSource,
   findPublishedRoles,
   ResourcesDatabaseUnavailableError,
+  getCatalogModel,
+  isCatalogResourcesReadActive,
 } from "../repositories/catalogRepository.js";
+
+function getDomainModel() {
+  return getCatalogModel("CareerDomain");
+}
+
+function getSubdomainModel() {
+  return getCatalogModel("CareerSubdomain");
+}
+
+function plainObject(value) {
+  return value?.toObject ? value.toObject() : value || {};
+}
+
+async function findPlatformRoleById(id) {
+  if (!isCatalogResourcesSource()) return null;
+  if ((process.env.CATALOG_SOURCE || "user").toLowerCase() === "dual-read" && !isCatalogResourcesReadActive()) {
+    return null;
+  }
+  return getCatalogModel("CareerRole").findById(id);
+}
 
 async function findBranchForDomain(branchName, domainRecord) {
   if (!domainRecord) return null;
-  const branch = await Branch.findOne({ name: branchName.trim().toUpperCase() });
+  const branch = await getCatalogModel("Branch").findOne({ name: branchName.trim().toUpperCase() });
   if (branch?.domainIds.length && !branch.domainIds.some((id) => String(id) === String(domainRecord._id))) {
     throw ApiError.badRequest("Career domain is not associated with this branch");
   }
@@ -31,10 +50,10 @@ async function resolveRoleSubdomain(subdomainId, branchName, domainRecord) {
   if (!subdomainId) return null;
   if (!domainRecord) throw ApiError.badRequest("A subdomain requires a recognized career domain");
 
-  const branch = await Branch.findOne({ name: branchName.trim().toUpperCase() });
+  const branch = await getCatalogModel("Branch").findOne({ name: branchName.trim().toUpperCase() });
   if (!branch) throw ApiError.badRequest("A subdomain requires a registered branch");
 
-  const subdomain = await CareerSubdomain.findOne({
+  const subdomain = await getSubdomainModel().findOne({
     _id: subdomainId,
     domainId: domainRecord._id,
     branchId: branch._id,
@@ -60,7 +79,7 @@ export const getRoles = asyncHandler(async (req, res) => {
     if (domainId) filter.domainId = domainId;
     if (subdomainId) filter.subdomainId = subdomainId;
     if (branch) filter.branchTags = branch.toUpperCase();
-    if (type) filter.category = type;
+    if (type) filter.type = type;
     if (search) filter.$text = { $search: search.trim().slice(0, 100) };
     try {
       const result = await findPublishedRoles(filter, { page, limit });
@@ -100,10 +119,7 @@ export const getRoles = asyncHandler(async (req, res) => {
   }
 
   const [roles, total] = await Promise.all([
-    Role.find(filter)
-      .sort({ createdAt: 1 })
-      .skip((page - 1) * limit)
-      .limit(limit),
+    Role.find(filter).sort({ createdAt: 1 }).skip((page - 1) * limit).limit(limit),
     Role.countDocuments(filter),
   ]);
 
@@ -131,7 +147,20 @@ export const getManagedRoles = asyncHandler(async (req, res) => {
   }
   if (req.query.branch) filter.branch = req.query.branch.toUpperCase();
 
-  const roles = await Role.find(filter).sort({ domain: 1, title: 1 }).limit(100);
+  let roles;
+  const resourceRoleReadsActive = isCatalogResourcesSource() &&
+    ((process.env.CATALOG_SOURCE || "user").toLowerCase() !== "dual-read" || isCatalogResourcesReadActive());
+  if (resourceRoleReadsActive && filter.institution == null) {
+    const CareerRole = getCatalogModel("CareerRole");
+    const platformFilter = { isArchived: { $ne: true } };
+    if (req.query.branch) platformFilter.branchTags = req.query.branch.toUpperCase();
+    const platformRoles = await CareerRole.find(platformFilter).sort({ domain: 1, title: 1 }).limit(100);
+    const tenantRoles = req.query.institutionId === "platform" ? [] : await Role.find({ ...filter, institution: { $ne: null } })
+      .sort({ domain: 1, title: 1 }).limit(100);
+    roles = [...platformRoles, ...tenantRoles].slice(0, 100);
+  } else {
+    roles = await Role.find(filter).sort({ domain: 1, title: 1 }).limit(100);
+  }
   res.status(200).json(new ApiResponse(200, roles, "Roles fetched"));
 });
 
@@ -139,7 +168,9 @@ export const getManagedRoles = asyncHandler(async (req, res) => {
  * GET /api/roles/:id — public, powers the role detail modal.
  */
 export const getRoleById = asyncHandler(async (req, res) => {
-  const role = await Role.findById(req.params.id);
+  const role = req.user?.role === "guide"
+    ? await Role.findById(req.params.id)
+    : (await findPlatformRoleById(req.params.id)) || await Role.findById(req.params.id);
   if (!role) throw ApiError.notFound("Role not found");
   if (req.user?.role === "guide") requireGuideRole(req.user.doc, role);
   res.status(200).json(new ApiResponse(200, role, "Role fetched"));
@@ -166,7 +197,7 @@ export const createRole = asyncHandler(async (req, res) => {
   }
 
   const requestedDomain = domain || "Technology & Engineering";
-  const domainRecord = await resolveCareerDomain(CareerDomain, { domainId, domain: requestedDomain });
+  const domainRecord = await resolveCareerDomain(getDomainModel(), { domainId, domain: requestedDomain });
   await findBranchForDomain(branch, domainRecord);
   const subdomainRecord = await resolveRoleSubdomain(req.body.subdomainId, branch, domainRecord);
   const roleReality = req.user.role === "admin"
@@ -177,13 +208,12 @@ export const createRole = asyncHandler(async (req, res) => {
           : {}),
       }
     : sanitizeContributorReality(reality);
-  const role = await Role.create({
+  const rolePayload = {
     title,
     branch,
     domain: domainRecord?.name || requestedDomain,
     domainId: domainRecord?._id || null,
     subdomainId: subdomainRecord?._id || null,
-    institution,
     type,
     description,
     guidance: guidance || {},
@@ -193,7 +223,15 @@ export const createRole = asyncHandler(async (req, res) => {
       ? applyTrustedVerification(verification, req.user.id)
       : { status: "UNVERIFIED" },
     createdBy: contributorSnapshot(req.user),
-  });
+  };
+  const role = institution
+    ? await Role.create({ ...rolePayload, institution })
+    : await getCatalogModel("CareerRole").create({
+        ...rolePayload,
+        slug: String(title).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+        branchTags: branch ? [branch.trim().toUpperCase()] : [],
+        isPublished: true,
+      });
 
   res.status(201).json(new ApiResponse(201, role, "Role created"));
 });
@@ -202,7 +240,8 @@ export const createRole = asyncHandler(async (req, res) => {
  * PUT /api/roles/:id — guides may edit content only on explicitly assigned roles.
  */
 export const updateRole = asyncHandler(async (req, res) => {
-  const role = await Role.findById(req.params.id);
+  const resourceRole = req.user.role === "admin" ? await findPlatformRoleById(req.params.id) : null;
+  const role = resourceRole || await Role.findById(req.params.id);
   if (!role) throw ApiError.notFound("Role not found");
 
   if (req.user.role === "guide") {
@@ -221,9 +260,12 @@ export const updateRole = asyncHandler(async (req, res) => {
   editableFields.forEach((field) => {
     if (req.body[field] !== undefined) role[field] = req.body[field];
   });
+  if (resourceRole && req.body.branch !== undefined) {
+    role.branchTags = req.body.branch ? [req.body.branch.trim().toUpperCase()] : [];
+  }
 
   if (req.body.domain !== undefined || req.body.domainId !== undefined) {
-    const domainRecord = await resolveCareerDomain(CareerDomain, req.body);
+    const domainRecord = await resolveCareerDomain(getDomainModel(), req.body);
     if (domainRecord) {
       role.domain = domainRecord.name;
       role.domainId = domainRecord._id;
@@ -239,24 +281,27 @@ export const updateRole = asyncHandler(async (req, res) => {
     (field) => req.body[field] !== undefined
   );
   if (taxonomyChanged) {
-    const domainRecord = role.domainId ? await CareerDomain.findById(role.domainId) : null;
+    const domainRecord = role.domainId ? await getDomainModel().findById(role.domainId) : null;
     await findBranchForDomain(role.branch, domainRecord);
 
     if (req.body.subdomainId !== undefined) {
       const subdomainRecord = await resolveRoleSubdomain(req.body.subdomainId, role.branch, domainRecord);
       role.subdomainId = subdomainRecord?._id || null;
     } else if (role.subdomainId) {
-      const existingSubdomain = await CareerSubdomain.findOne({
+      const existingSubdomain = await getSubdomainModel().findOne({
         _id: role.subdomainId,
         domainId: domainRecord?._id,
       });
-      if (!existingSubdomain || !(await Branch.exists({ _id: existingSubdomain.branchId, name: role.branch }))) {
+      if (!existingSubdomain || !(await getCatalogModel("Branch").exists({ _id: existingSubdomain.branchId, name: role.branch }))) {
         role.subdomainId = null;
       }
     }
   }
 
-  if (req.user.role === "admin" && req.body.institutionId !== undefined) {
+  if (resourceRole && req.body.institutionId) {
+    throw ApiError.badRequest("Platform catalog roles cannot be moved into an institution; create an institution-owned role instead");
+  }
+  if (!resourceRole && req.user.role === "admin" && req.body.institutionId !== undefined) {
     if (req.body.institutionId && !(await Institution.exists({ _id: req.body.institutionId }))) {
       throw ApiError.notFound("Institution not found");
     }
@@ -264,7 +309,7 @@ export const updateRole = asyncHandler(async (req, res) => {
   }
 
   if (req.body.guidance) {
-    role.guidance = { ...role.guidance.toObject(), ...req.body.guidance };
+    role.guidance = { ...plainObject(role.guidance), ...req.body.guidance };
   }
   if (req.body.reality) {
     if (req.user.role === "admin") {
@@ -273,13 +318,13 @@ export const updateRole = asyncHandler(async (req, res) => {
         realityUpdate.verification = applyTrustedVerification(
           realityUpdate.verification,
           req.user.id,
-          role.reality.verification
+          plainObject(role.reality).verification
         );
       }
-      role.reality = { ...role.reality.toObject(), ...realityUpdate };
+      role.reality = { ...plainObject(role.reality), ...realityUpdate };
     } else {
       role.reality = {
-        ...role.reality.toObject(),
+        ...plainObject(role.reality),
         ...sanitizeContributorReality(req.body.reality),
       };
     }
@@ -303,7 +348,8 @@ export const updateRole = asyncHandler(async (req, res) => {
  * fires, deleting any Guidance entries linked to this role.
  */
 export const deleteRole = asyncHandler(async (req, res) => {
-  const role = await Role.findById(req.params.id);
+  const resourceRole = req.user.role === "admin" ? await findPlatformRoleById(req.params.id) : null;
+  const role = resourceRole || await Role.findById(req.params.id);
   if (!role) throw ApiError.notFound("Role not found");
 
   if (req.user.role === "guide") throw ApiError.forbidden("Guides cannot delete role catalog entries");
@@ -312,6 +358,10 @@ export const deleteRole = asyncHandler(async (req, res) => {
   }
   if (req.user.role !== "guide") assertGuideOwnsContent(role, req.user);
 
-  await Role.findByIdAndDelete(role._id);
+  if (resourceRole) {
+    await getCatalogModel("CareerRole").findByIdAndDelete(role._id);
+  } else {
+    await Role.findByIdAndDelete(role._id);
+  }
   res.status(200).json(new ApiResponse(200, null, "Role deleted"));
 });

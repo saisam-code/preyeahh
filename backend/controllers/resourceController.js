@@ -2,12 +2,12 @@ import asyncHandler from "../utils/asyncHandler.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import ApiError from "../utils/ApiError.js";
 import * as resourceService from "../services/resourceService.js";
-import Role from "../models/Role.js";
 import { contributorSnapshot, recordContentEdit } from "../utils/contentAuthorization.js";
 import { getGuideRoleQuery } from "../utils/guideScope.js";
+import { getGuideCatalogRoleModel } from "../repositories/catalogRepository.js";
 
 async function getGuideRoleIds(user) {
-  return (await Role.find(getGuideRoleQuery(user.doc)).distinct("_id")).map(String);
+  return (await getGuideCatalogRoleModel(user.doc).find(getGuideRoleQuery(user.doc)).distinct("_id")).map(String);
 }
 
 // GET /api/resources   (public)  ?q&technology&branch&difficulty&page&limit

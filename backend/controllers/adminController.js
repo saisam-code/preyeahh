@@ -1,5 +1,4 @@
 import Admin from "../models/Admin.js";
-import Branch from "../models/Branch.js";
 import Role from "../models/Role.js";
 import Guidance from "../models/Guidance.js";
 import Guide from "../models/Guide.js";
@@ -20,6 +19,11 @@ import { CareerOutcome, UserBlock, UserReport } from "../models/SafetyAndOutcome
 import escapeRegex from "../utils/escapeRegex.js";
 import Chat from "../models/Chat.js";
 import AIRoadmap from "../models/AIRoadmap.js";
+import {
+  getCatalogModel,
+  isCatalogResourcesReadActive,
+  isCatalogResourcesSource,
+} from "../repositories/catalogRepository.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
@@ -69,13 +73,36 @@ export const getMe = asyncHandler(async (req, res) => {
 });
 
 export const getDashboardStats = asyncHandler(async (req, res) => {
-  const [branchCount, roleCount, coreCount, nonCoreCount, opportunityCount, guidanceCount, pendingGuides, pendingRequests] =
+  const catalogSourceIsResources = isCatalogResourcesSource();
+  const resourcesRoleReadsActive = catalogSourceIsResources &&
+    ((process.env.CATALOG_SOURCE || "user").toLowerCase() !== "dual-read" || isCatalogResourcesReadActive());
+  const CareerRole = resourcesRoleReadsActive || (process.env.CATALOG_SOURCE || "user").toLowerCase() === "resources"
+    ? getCatalogModel("CareerRole")
+    : null;
+  const Branch = getCatalogModel("Branch");
+  const Opportunity = getCatalogModel("Opportunity");
+  const roleCounts = resourcesRoleReadsActive
+    ? [
+        CareerRole.countDocuments({ isArchived: { $ne: true } }),
+        Role.countDocuments({ institution: { $ne: null } }),
+        CareerRole.countDocuments({ type: "core", isArchived: { $ne: true } }),
+        Role.countDocuments({ institution: { $ne: null }, type: "core" }),
+        CareerRole.countDocuments({ type: "non-core", isArchived: { $ne: true } }),
+        Role.countDocuments({ institution: { $ne: null }, type: "non-core" }),
+      ]
+    : [
+        Role.countDocuments(),
+        Promise.resolve(0),
+        Role.countDocuments({ type: "core" }),
+        Promise.resolve(0),
+        Role.countDocuments({ type: "non-core" }),
+        Promise.resolve(0),
+      ];
+  const [branchCount, catalogRoleCount, institutionRoleCount, catalogCoreCount, institutionCoreCount, catalogNonCoreCount, institutionNonCoreCount, opportunityCount, guidanceCount, pendingGuides, pendingRequests] =
     await Promise.all([
       Branch.countDocuments(),
-      Role.countDocuments(),
-      Role.countDocuments({ type: "core" }),
-      Role.countDocuments({ type: "non-core" }),
-      mongoose.model("Opportunity").countDocuments(),
+      ...roleCounts,
+      Opportunity.countDocuments(),
       Guidance.countDocuments(),
       Guide.countDocuments({ status: "pending" }),
       RoleRequest.countDocuments({ status: "pending" }),
@@ -84,9 +111,9 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   res.status(200).json(
     new ApiResponse(200, {
       branches: branchCount,
-      totalRoles: roleCount,
-      coreRoles: coreCount,
-      nonCoreRoles: nonCoreCount,
+      totalRoles: catalogRoleCount + institutionRoleCount,
+      coreRoles: catalogCoreCount + institutionCoreCount,
+      nonCoreRoles: catalogNonCoreCount + institutionNonCoreCount,
       opportunityEntries: opportunityCount,
       guidanceEntries: guidanceCount,
       pendingGuideRequests: pendingGuides,

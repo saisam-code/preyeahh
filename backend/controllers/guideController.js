@@ -1,21 +1,20 @@
 import Student from "../models/Student.js";
-import Role from "../models/Role.js";
 import RoleInterest from "../models/RoleInterest.js";
 import Guidance from "../models/Guidance.js";
 import Quiz from "../models/Quiz.js";
 import AIRoadmap from "../models/AIRoadmap.js";
 import Guide from "../models/Guide.js";
-import CareerDomain from "../models/CareerDomain.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
-import Opportunity from "../models/Opportunity.js";
 import { verifyRefreshToken, issueTokens, clearRefreshCookie } from "../services/tokenService.js";
 import MentorshipConversation from "../models/MentorshipConversation.js";
 import { InstitutionMembership } from "../models/Institution.js";
 import { getGuideRoleQuery, isGuideLinkedToStudent } from "../utils/guideScope.js";
+import { getCatalogModel, getGuideCatalogRoleModel } from "../repositories/catalogRepository.js";
 
 export const completeGoogleGuideOnboarding = asyncHandler(async (req, res) => {
+  const CareerDomain = getCatalogModel("CareerDomain");
   const guide = req.user.doc;
   if (!guide.googleId) throw ApiError.forbidden("This endpoint is only for Google-authenticated guides");
   if (!guide.googlePendingOnboarding) throw ApiError.badRequest("Guide onboarding has already been completed");
@@ -97,7 +96,7 @@ export const getMe = asyncHandler(async (req, res) => {
 
 export const getGuideOverview = asyncHandler(async (req, res) => {
   const guide = req.user.doc;
-  const roles = await Role.find(getGuideRoleQuery(guide)).select("_id title branch domainId").lean();
+  const roles = await getGuideCatalogRoleModel(guide).find(getGuideRoleQuery(guide)).select("_id title branch domainId").lean();
   const roleIds = roles.map((role) => role._id);
   const roleDomainIds = [...new Map(roles.filter((role) => role.domainId).map((role) => [String(role.domainId), role.domainId])).values()];
   const [roleInterests, mentorshipStudentIds, activeMemberStudentIds, totalGuidance, totalOpportunities] = await Promise.all([
@@ -109,7 +108,7 @@ export const getGuideOverview = asyncHandler(async (req, res) => {
       ? InstitutionMembership.distinct("student", { institution: guide.institutionId, status: "ACTIVE" })
       : [],
     roleIds.length ? Guidance.countDocuments({ role: { $in: roleIds } }) : 0,
-    roleDomainIds.length ? Opportunity.countDocuments({ domainIds: { $in: roleDomainIds } }) : 0,
+    roleDomainIds.length ? getCatalogModel("Opportunity").countDocuments({ domainIds: { $in: roleDomainIds } }) : 0,
   ]);
 
   const interestMap = new Map();
@@ -268,7 +267,7 @@ export const assignGuideRoles = asyncHandler(async (req, res) => {
     _id: { $in: req.body.roleIds || [] },
     institution: guide.guideType === "INSTITUTION" ? guide.institutionId : null,
   };
-  const roles = await Role.find(roleFilter).select("_id title");
+  const roles = await getGuideCatalogRoleModel(guide).find(roleFilter).select("_id title");
   if (roles.length !== (req.body.roleIds || []).length) {
     throw ApiError.badRequest("Choose roles within the guide's institution scope");
   }
@@ -280,6 +279,7 @@ export const assignGuideRoles = asyncHandler(async (req, res) => {
 });
 
 export const assignGuideDomain = asyncHandler(async (req, res) => {
+  const CareerDomain = getCatalogModel("CareerDomain");
   const guide = await Guide.findById(req.params.id);
   if (!guide) throw ApiError.notFound("Guide not found");
   if (!(await CareerDomain.exists({ _id: req.body.domainId }))) throw ApiError.notFound("Career domain not found");

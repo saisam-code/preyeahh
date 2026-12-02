@@ -2,14 +2,14 @@ import RoleRequest from "../models/RoleRequest.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
-import Role from "../models/Role.js";
 import RoleInterest from "../models/RoleInterest.js";
 import MentorshipConversation from "../models/MentorshipConversation.js";
 import { InstitutionMembership } from "../models/Institution.js";
 import { getGuideRoleQuery } from "../utils/guideScope.js";
+import { findCareerRoleById, getGuideCatalogRoleModel } from "../repositories/catalogRepository.js";
 
 async function getGuideRequestFilter(guide) {
-  const roles = await Role.find(getGuideRoleQuery(guide)).select("_id title").lean();
+  const roles = await getGuideCatalogRoleModel(guide).find(getGuideRoleQuery(guide)).select("_id title").lean();
   const roleIds = roles.map((role) => role._id);
   const [roleInterestStudents, mentorshipStudents, memberStudents] = await Promise.all([
     roleIds.length ? RoleInterest.distinct("student", { role: { $in: roleIds } }) : [],
@@ -110,7 +110,14 @@ export const getStudentNotifications = asyncHandler(async (req, res) => {
     filter.student = studentId;
   }
 
-  const acceptedRequests = await RoleRequest.find(filter).populate("acceptedRole", "title branch");
+  const acceptedRequests = await RoleRequest.find(filter).lean();
+  await Promise.all(acceptedRequests.map(async (request) => {
+    if (!request.acceptedRole) return;
+    const role = await findCareerRoleById(request.acceptedRole);
+    request.acceptedRole = role
+      ? { _id: role._id, title: role.title, branch: role.branch }
+      : null;
+  }));
   res.status(200).json(new ApiResponse(200, acceptedRequests, "Notifications fetched"));
 });
 

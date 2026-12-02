@@ -6,7 +6,7 @@ import mongoose from "mongoose";
  * same string in their own `branch` field (no ObjectId join needed),
  * exactly like the original Postgres FK-by-name design.
  */
-const branchSchema = new mongoose.Schema(
+export const branchSchema = new mongoose.Schema(
   {
     name: {
       type: String,

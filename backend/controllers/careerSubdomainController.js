@@ -1,14 +1,13 @@
-import CareerDomain from "../models/CareerDomain.js";
-import CareerSubdomain from "../models/CareerSubdomain.js";
-import Role from "../models/Role.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 
 const populateContext = (query) =>
   query.populate({ path: "domainId", select: "name slug" });
 
 export const getCareerSubdomains = asyncHandler(async (req, res) => {
+  const CareerSubdomain = getCatalogModel("CareerSubdomain");
   const filter = {};
   if (req.query.domainId) filter.domainId = req.query.domainId;
   const subdomains = await populateContext(
@@ -18,6 +17,8 @@ export const getCareerSubdomains = asyncHandler(async (req, res) => {
 });
 
 export const createCareerSubdomain = asyncHandler(async (req, res) => {
+  const CareerDomain = getCatalogModel("CareerDomain");
+  const CareerSubdomain = getCatalogModel("CareerSubdomain");
   const domainExists = await CareerDomain.exists({ _id: req.body.domainId });
   if (!domainExists) throw ApiError.notFound("Career domain not found");
 
@@ -33,6 +34,7 @@ export const createCareerSubdomain = asyncHandler(async (req, res) => {
 });
 
 export const updateCareerSubdomain = asyncHandler(async (req, res) => {
+  const CareerSubdomain = getCatalogModel("CareerSubdomain");
   const subdomain = await CareerSubdomain.findById(req.params.id);
   if (!subdomain) throw ApiError.notFound("Career subdomain not found");
 
@@ -46,6 +48,8 @@ export const updateCareerSubdomain = asyncHandler(async (req, res) => {
 });
 
 export const deleteCareerSubdomain = asyncHandler(async (req, res) => {
+  const CareerSubdomain = getCatalogModel("CareerSubdomain");
+  const Role = getCatalogModel("CareerRole");
   const subdomain = await CareerSubdomain.findById(req.params.id);
   if (!subdomain) throw ApiError.notFound("Career subdomain not found");
   if (await Role.exists({ subdomainId: subdomain._id })) {

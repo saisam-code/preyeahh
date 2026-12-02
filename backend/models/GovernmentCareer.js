@@ -39,7 +39,7 @@ const syllabusPaperSchema = new mongoose.Schema(
 /**
  * Government Career & Job Role Schema
  */
-const governmentJobSchema = new mongoose.Schema(
+export const governmentJobSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, index: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -253,7 +253,7 @@ governmentJobSchema.index({ "examination.examName": 1 });
 /**
  * Official Government Recruitment Notification Schema
  */
-const governmentNotificationSchema = new mongoose.Schema(
+export const governmentNotificationSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true },

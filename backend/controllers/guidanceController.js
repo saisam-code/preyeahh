@@ -1,16 +1,16 @@
 import Guidance from "../models/Guidance.js";
-import Role from "../models/Role.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { contributorSnapshot, recordContentEdit } from "../utils/contentAuthorization.js";
 import { getGuideRoleQuery, requireGuideRole } from "../utils/guideScope.js";
+import { findCareerRoleById, getGuideCatalogRoleModel } from "../repositories/catalogRepository.js";
 
 // GET /api/guidance?branch=CSE&role=<id> — public, powers admin/guide guidance tables
 export const getGuidance = asyncHandler(async (req, res) => {
   const filter = {};
   if (req.user?.role === "guide") {
-    const assignedRoleIds = (await Role.find(getGuideRoleQuery(req.user.doc)).distinct("_id")).map(String);
+    const assignedRoleIds = (await getGuideCatalogRoleModel(req.user.doc).find(getGuideRoleQuery(req.user.doc)).distinct("_id")).map(String);
     if (req.query.role && !assignedRoleIds.includes(String(req.query.role))) {
       throw ApiError.forbidden("This role is not assigned to your guide account");
     }
@@ -31,7 +31,7 @@ export const getGuidance = asyncHandler(async (req, res) => {
  * entries (branch === role.branch or branch === "All").
  */
 export const getGuidanceForRole = asyncHandler(async (req, res) => {
-  const role = await Role.findById(req.params.roleId);
+  const role = await findCareerRoleById(req.params.roleId);
   if (!role) throw ApiError.notFound("Role not found");
   if (req.user?.role === "guide") requireGuideRole(req.user.doc, role);
 
@@ -57,7 +57,7 @@ export const createGuidance = asyncHandler(async (req, res) => {
 
   let role = null;
   if (roleId) {
-    role = await Role.findById(roleId);
+    role = await findCareerRoleById(roleId);
     if (!role) throw ApiError.notFound("Role not found");
     if (req.user.role === "guide") {
       requireGuideRole(req.user.doc, role);
@@ -88,7 +88,7 @@ export const updateGuidance = asyncHandler(async (req, res) => {
   if (req.user.role === "guide") {
     const targetRoleId = req.body.role === undefined ? entry.role : req.body.role;
     if (!targetRoleId) throw ApiError.forbidden("Guides can only edit role-linked guidance plans");
-    assignedRole = await Role.findById(targetRoleId);
+    assignedRole = await findCareerRoleById(targetRoleId);
     if (!assignedRole) throw ApiError.notFound("Role not found");
     requireGuideRole(req.user.doc, assignedRole);
     delete req.body.branch;
@@ -103,7 +103,7 @@ export const updateGuidance = asyncHandler(async (req, res) => {
     entry.role = assignedRole._id;
     entry.branch = assignedRole.branch;
   } else if (entry.role) {
-    const role = await Role.findById(entry.role);
+    const role = await findCareerRoleById(entry.role);
     if (!role) throw ApiError.notFound("Role not found");
     if (role.branch !== entry.branch) {
       throw ApiError.badRequest("Role-specific guidance must match the entry's branch");

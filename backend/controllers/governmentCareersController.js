@@ -1,4 +1,3 @@
-import { GovernmentJob, GovernmentNotification } from "../models/GovernmentCareer.js";
 import PersonalCareerPlan from "../models/PersonalCareerPlan.js";
 import StudentGoal from "../models/StudentGoal.js";
 import ApiResponse from "../utils/ApiResponse.js";
@@ -7,12 +6,14 @@ import asyncHandler from "../utils/asyncHandler.js";
 import { chatCompletion } from "../services/groqService.js";
 import escapeRegex from "../utils/escapeRegex.js";
 import { normalizeEducationStage } from "../constants/educationStages.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 
 /**
  * GET /api/government-careers/jobs
  * Query params: category, qualification, level, state, stage, search, minPay
  */
 export const getGovernmentJobs = asyncHandler(async (req, res) => {
+  const GovernmentJob = getCatalogModel("GovernmentJob");
   const { category, qualification, level, state, stage, search, minPay } = req.query;
   const filter = { isActive: true, cmsStatus: "PUBLISHED", "verification.status": "VERIFIED OFFICIAL" };
 
@@ -57,6 +58,8 @@ export const getGovernmentJobs = asyncHandler(async (req, res) => {
  * GET /api/government-careers/jobs/:slug
  */
 export const getGovernmentJobBySlug = asyncHandler(async (req, res) => {
+  const GovernmentJob = getCatalogModel("GovernmentJob");
+  const GovernmentNotification = getCatalogModel("GovernmentNotification");
   const { slug } = req.params;
 
   const job = await GovernmentJob.findOne({
@@ -90,6 +93,7 @@ export const getGovernmentJobBySlug = asyncHandler(async (req, res) => {
  * Syllabus & Examination Library
  */
 export const getGovernmentExamsAndSyllabi = asyncHandler(async (req, res) => {
+  const GovernmentJob = getCatalogModel("GovernmentJob");
   const { conductingBody, category, search } = req.query;
 
   const filter = { isActive: true, cmsStatus: "PUBLISHED", "verification.status": "VERIFIED OFFICIAL" };
@@ -117,6 +121,7 @@ export const getGovernmentExamsAndSyllabi = asyncHandler(async (req, res) => {
  * Time-aware recruitment notifications
  */
 export const getGovernmentNotifications = asyncHandler(async (req, res) => {
+  const GovernmentNotification = getCatalogModel("GovernmentNotification");
   const { status, category, search } = req.query;
 
   const filter = { isActive: true, cmsStatus: "PUBLISHED", "verification.status": "VERIFIED OFFICIAL" };
@@ -144,6 +149,7 @@ export const getGovernmentNotifications = asyncHandler(async (req, res) => {
  * Side-by-side comparison of 2 to 5 government roles
  */
 export const compareGovernmentJobs = asyncHandler(async (req, res) => {
+  const GovernmentJob = getCatalogModel("GovernmentJob");
   const { slugs } = req.body;
   if (!Array.isArray(slugs) || slugs.length < 2 || slugs.length > 5) {
     throw ApiError.badRequest("Please select between 2 and 5 government career paths to compare");
@@ -183,6 +189,7 @@ export const compareGovernmentJobs = asyncHandler(async (req, res) => {
  * Connects a selected government exam to the student's Personal Career Planner
  */
 export const addGovernmentExamToPlanner = asyncHandler(async (req, res) => {
+  const GovernmentJob = getCatalogModel("GovernmentJob");
   const studentId = req.user.id;
   const { jobSlug, targetExamDate } = req.body;
 

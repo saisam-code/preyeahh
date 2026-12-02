@@ -1,10 +1,12 @@
-import { GovernmentJob, GovernmentNotification } from "../models/GovernmentCareer.js";
-import ExamCertification from "../models/ExamCertification.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
 export const getPublicCatalog = asyncHandler(async (req, res) => {
+  const GovernmentJob = getCatalogModel("GovernmentJob");
+  const GovernmentNotification = getCatalogModel("GovernmentNotification");
+  const ExamCertification = getCatalogModel("ExamCertification");
   const type = req.query.type;
   if (type && !["GovernmentJob", "GovernmentNotification", "EXAM", "CERTIFICATION"].includes(type)) {
     throw ApiError.badRequest("Unsupported catalog type");

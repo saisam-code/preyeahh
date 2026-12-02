@@ -1,8 +1,9 @@
 import mongoose from "mongoose";
 import ApiError from "../utils/ApiError.js";
+import { getCatalogModel } from "../repositories/catalogRepository.js";
 
 export async function createResource(data) {
-  return mongoose.model("Resource").create(data);
+  return getCatalogModel("Resource").create(data);
 }
 
 export async function searchResources({
@@ -16,7 +17,7 @@ export async function searchResources({
   page = 1,
   limit = 12,
 } = {}) {
-  const Resource = mongoose.model("Resource");
+  const Resource = getCatalogModel("Resource");
   const filter = { isActive: true };
   if (query) filter.$text = { $search: query };
   if (difficulty && difficulty !== "all") filter.difficulty = { $in: [difficulty, "all"] };
@@ -43,7 +44,7 @@ export async function searchResources({
 
 export async function getRecommendedResources({ role = "", skill = "", learningStyle = "" } = {}) {
   if (!role && !skill) return [];
-  const Resource = mongoose.model("Resource");
+  const Resource = getCatalogModel("Resource");
   const filter = { isActive: true };
   if (mongoose.isValidObjectId(role)) filter.roleIds = role;
   if (skill) filter.skills = { $in: [skill] };
@@ -60,19 +61,19 @@ export async function getRecommendedResources({ role = "", skill = "", learningS
 }
 
 export async function getResourceCoverage() {
-  const Resource = mongoose.model("Resource");
+  const Resource = getCatalogModel("Resource");
   return { totalImported: 0, totalDiscovered: await Resource.countDocuments(), statuses: {}, repositories: [], domains: [], roles: [], categories: [] };
 }
 
 export async function updateResource(id, data) {
-  const Resource = mongoose.model("Resource");
+  const Resource = getCatalogModel("Resource");
   const resource = await Resource.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true });
   if (!resource) throw ApiError.notFound("Resource not found");
   return resource;
 }
 
 export async function listTechnologies({ role = "", skills = [] } = {}) {
-  const Resource = mongoose.model("Resource");
+  const Resource = getCatalogModel("Resource");
   const filter = {};
   if (mongoose.isValidObjectId(role)) filter.roleIds = role;
   if (Array.isArray(skills) && skills.length) filter.skills = { $in: skills };
@@ -80,16 +81,16 @@ export async function listTechnologies({ role = "", skills = [] } = {}) {
 }
 
 export async function getResourceById(id) {
-  const resource = await mongoose.model("Resource").findById(id);
+  const resource = await getCatalogModel("Resource").findById(id);
   if (!resource) throw ApiError.notFound("Resource not found");
   return resource;
 }
 
 export async function incrementViews(id) {
-  return mongoose.model("Resource").findByIdAndUpdate(id, { $inc: { views: 1 } }, { new: true });
+  return getCatalogModel("Resource").findByIdAndUpdate(id, { $inc: { views: 1 } }, { new: true });
 }
 
 export async function deleteResource(id) {
-  const resource = await mongoose.model("Resource").findByIdAndDelete(id);
+  const resource = await getCatalogModel("Resource").findByIdAndDelete(id);
   if (!resource) throw ApiError.notFound("Resource not found");
 }

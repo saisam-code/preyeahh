@@ -15,7 +15,7 @@ const sourceSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const examCertificationSchema = new mongoose.Schema(
+export const examCertificationSchema = new mongoose.Schema(
   {
     catalogType: { type: String, enum: ["EXAM", "CERTIFICATION"], required: true, index: true },
     title: { type: String, required: true, trim: true, maxlength: 180 },
