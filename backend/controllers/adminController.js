@@ -33,7 +33,7 @@ export const loginAdmin = asyncHandler(async (req, res) => {
     throw ApiError.unauthorized("Invalid credentials");
   }
 
-  const accessToken = issueTokens(res, admin, "admin");
+  const accessToken = issueTokens(res, admin, "admin", { sessionOnly: req.body.sessionOnly === true });
   res.status(200).json(new ApiResponse(200, { accessToken, user: admin.toSafeJSON() }, "Login successful"));
 });
 
@@ -55,7 +55,7 @@ export const refreshToken = asyncHandler(async (req, res) => {
     throw ApiError.unauthorized("Session expired, please log in again");
   }
 
-  const accessToken = issueTokens(res, admin, "admin");
+  const accessToken = issueTokens(res, admin, "admin", { sessionOnly: decoded.sessionOnly === true });
   res.status(200).json(new ApiResponse(200, { accessToken, user: admin.toSafeJSON() }, "Token refreshed"));
 });
 

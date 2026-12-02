@@ -122,6 +122,8 @@ const studentSchema = new mongoose.Schema(
     preferences: { type: preferencesSchema, default: () => ({}) },
     refreshTokenVersion: { type: Number, default: 0, select: false },
     isVerified: { type: Boolean, default: false },
+    failedLoginCount: { type: Number, default: 0, select: false },
+    loginLockedUntil: { type: Date, default: null, select: false },
   },
   { timestamps: true }
 );

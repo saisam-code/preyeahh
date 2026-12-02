@@ -9,6 +9,7 @@ mongoose.set("strictQuery", true);
  */
 async function connectDB() {
   const uri = process.env.MONGO_URI;
+  const dbName = process.env.USER_DB_NAME || "preyeah";
 
   if (!uri) {
     logger.error("[db] MONGO_URI is not set in environment variables.");
@@ -17,6 +18,7 @@ async function connectDB() {
 
   try {
     const conn = await mongoose.connect(uri, {
+      dbName,
       serverSelectionTimeoutMS: 10000,
       autoIndex: process.env.NODE_ENV !== "production",
     });
@@ -32,12 +34,6 @@ async function connectDB() {
 
   mongoose.connection.on("disconnected", () => {
     logger.warn("[db] MongoDB disconnected.");
-  });
-
-  process.on("SIGINT", async () => {
-    await mongoose.connection.close();
-    logger.info("[db] Connection closed due to app termination (SIGINT).");
-    process.exit(0);
   });
 }
 

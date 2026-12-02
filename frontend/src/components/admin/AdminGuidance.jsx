@@ -6,12 +6,13 @@ import { fetchRoles } from "../../services/rolesService.js";
 import ContributorLabel from "../ContributorLabel.jsx";
 
 const emptyForm = { title: "", branch: "All", role: "", overview: "", durationWeeks: 4, points: "", resources: "" };
+const emptyRoles = [];
 
 function linesToArray(str) {
   return str.split("\n").map((s) => s.trim()).filter(Boolean);
 }
 
-export default function AdminGuidance({ fixedBranch = null, currentUserId = null } = {}) {
+export default function AdminGuidance({ fixedBranch = null, currentUserId = null, guideMode = false, assignedRoles = emptyRoles } = {}) {
   const [branches, setBranches] = useState([]);
   const [branchFilter, setBranchFilter] = useState(fixedBranch || "all");
   const [scopeFilter, setScopeFilter] = useState("all");
@@ -29,7 +30,9 @@ export default function AdminGuidance({ fixedBranch = null, currentUserId = null
       const params = {};
       if (branchFilter !== "all") params.branch = branchFilter;
       const list = await fetchGuidance(params);
-      setEntries(fixedBranch ? list.filter((entry) => entry.branch === fixedBranch) : list);
+      setEntries(guideMode
+        ? list.filter((entry) => assignedRoles.some((role) => String(role.id) === String(entry.role)))
+        : fixedBranch ? list.filter((entry) => entry.branch === fixedBranch) : list);
 
       const roleIds = [...new Set(list.filter((g) => g.role).map((g) => g.role))];
       if (roleIds.length) {
@@ -41,19 +44,30 @@ export default function AdminGuidance({ fixedBranch = null, currentUserId = null
     } finally {
       setLoading(false);
     }
-  }, [branchFilter, fixedBranch]);
+  }, [assignedRoles, branchFilter, fixedBranch, guideMode]);
 
   useEffect(() => { fetchBranches().then(setBranches); }, []);
   useEffect(() => { if (fixedBranch) setBranchFilter(fixedBranch); }, [fixedBranch]);
   useEffect(() => { load(); }, [load]);
 
   const loadRolesForBranch = async (branch) => {
+    if (guideMode) {
+      const res = await fetchRoles({ limit: 200 });
+      setRolesByBranch(res.data.filter((role) => assignedRoles.some((assigned) => String(assigned.id) === String(role._id))));
+      return;
+    }
     if (branch === "All") return setRolesByBranch([]);
     const res = await fetchRoles({ branch, limit: 100 });
     setRolesByBranch(res.data);
   };
 
-  const openAdd = () => { setEditingId(null); setForm({ ...emptyForm, branch: fixedBranch || emptyForm.branch }); setRolesByBranch([]); setModalOpen(true); };
+  const openAdd = () => {
+    setEditingId(null);
+    const firstRole = guideMode ? assignedRoles[0] : null;
+    setForm({ ...emptyForm, branch: firstRole?.branch || fixedBranch || emptyForm.branch, role: firstRole?.id || "" });
+    setRolesByBranch(guideMode ? assignedRoles.map((role) => ({ _id: role.id, title: role.title, branch: role.branch })) : []);
+    setModalOpen(true);
+  };
   const openEdit = async (g) => {
     setEditingId(g._id);
     setForm({
@@ -75,10 +89,16 @@ export default function AdminGuidance({ fixedBranch = null, currentUserId = null
     loadRolesForBranch(branch);
   };
 
+  const handleRoleChange = (roleId) => {
+    const role = rolesByBranch.find((item) => String(item._id) === String(roleId));
+    setForm((current) => ({ ...current, role: roleId, ...(guideMode && role ? { branch: role.branch } : {}) }));
+  };
+
   const handleSave = async () => {
     if (!form.title.trim()) return toast.error("Title is required");
     const points = linesToArray(form.points);
     if (!points.length) return toast.error("Add at least one bullet point");
+    if (guideMode && !form.role) return toast.error("Choose one of your assigned roles");
 
     const resources = linesToArray(form.resources);
     const payload = {
@@ -121,20 +141,23 @@ const visibleEntries = entries.filter((g) => {
       <div className="admin-header">
         <div>
           <h2>Manage Guidance</h2>
-          {fixedBranch && <p className="label-hint">Choose an existing plan to edit, or create a new branch or role plan. Guidance plans cannot be deleted by guides.</p>}
+          {guideMode && <p className="label-hint">Guidance is scoped to your assigned roles. Branch is display metadata only.</p>}
+          {!guideMode && fixedBranch && <p className="label-hint">Choose an existing plan to edit, or create a new branch or role plan. Guidance plans cannot be deleted by guides.</p>}
         </div><div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
-          {!fixedBranch && (
+          {!fixedBranch && !guideMode && (
             <select className="filter-select" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
               <option value="all">All Branches</option>
               {branches.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           )}
-          <select className="filter-select" value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)}>
-            <option value="all">All Entries</option>
-            <option value="global">Global (branch-wide) only</option>
-            <option value="role">Role-specific only</option>
-          </select>
-          <button className="btn btn-primary" onClick={openAdd}>+ Add Entry</button>
+          {!guideMode && (
+            <select className="filter-select" value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)}>
+              <option value="all">All Entries</option>
+              <option value="global">Global (branch-wide) only</option>
+              <option value="role">Role-specific only</option>
+            </select>
+          )}
+          <button className="btn btn-primary" onClick={openAdd} disabled={guideMode && !assignedRoles.length}>+ Add Entry</button>
         </div>
       </div>
 
@@ -152,8 +175,8 @@ const visibleEntries = entries.filter((g) => {
                 <td><ContributorLabel item={g} /></td>
                 <td>
                   <div className="table-actions">
-                    <button className="btn btn-outline btn-sm" disabled={Boolean(fixedBranch && String(g.createdBy?.userId || "") !== currentUserId)} title={fixedBranch && String(g.createdBy?.userId || "") !== currentUserId ? "Ask the original contributor or an admin" : "Edit"} onClick={() => openEdit(g)}>Edit</button>
-                    {!fixedBranch && <button className="btn btn-danger btn-sm" onClick={() => handleDelete(g._id)}>Delete</button>}
+                    <button className="btn btn-outline btn-sm" disabled={Boolean(!guideMode && fixedBranch && String(g.createdBy?.userId || "") !== currentUserId)} title={!guideMode && fixedBranch && String(g.createdBy?.userId || "") !== currentUserId ? "Ask the original contributor or an admin" : "Edit"} onClick={() => openEdit(g)}>Edit</button>
+                    {!fixedBranch && !guideMode && <button className="btn btn-danger btn-sm" onClick={() => handleDelete(g._id)}>Delete</button>}
                   </div>
                 </td>
               </tr>
@@ -171,15 +194,19 @@ const visibleEntries = entries.filter((g) => {
             <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Year 1 — Explore" />
           </div>
           <div className="form-group">
-            <label>Branch</label>
-            <select value={fixedBranch || form.branch} onChange={(e) => handleBranchChange(e.target.value)} disabled={Boolean(fixedBranch)}>
-              {(fixedBranch ? [fixedBranch] : ["All", ...branches]).map((b) => <option key={b} value={b}>{b === "All" ? "All Branches" : b}</option>)}
-            </select>
+            <label>Branch (display metadata)</label>
+            {guideMode ? (
+              <input value={form.branch} readOnly aria-readonly="true" />
+            ) : (
+              <select value={fixedBranch || form.branch} onChange={(e) => handleBranchChange(e.target.value)} disabled={Boolean(fixedBranch)}>
+                {(fixedBranch ? [fixedBranch] : ["All", ...branches]).map((b) => <option key={b} value={b}>{b === "All" ? "All Branches" : b}</option>)}
+              </select>
+            )}
           </div>
           <div className="form-group">
-            <label>Specific Role <span style={{ fontWeight: 400, color: "var(--muted)" }}>(optional — leave blank for branch-wide)</span></label>
-            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              <option value="">All roles in this branch</option>
+            <label>Specific Role <span style={{ fontWeight: 400, color: "var(--muted)" }}>{guideMode ? "(required)" : "(optional — leave blank for branch-wide)"}</span></label>
+            <select value={form.role} onChange={(e) => guideMode ? handleRoleChange(e.target.value) : setForm({ ...form, role: e.target.value })}>
+              {!guideMode && <option value="">All roles in this branch</option>}
               {rolesByBranch.map((r) => <option key={r._id} value={r._id}>{r.title}</option>)}
             </select>
           </div>

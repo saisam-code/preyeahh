@@ -55,6 +55,7 @@ const protect = asyncHandler(async (req, res, next) => {
   req.user = {
     id: user._id.toString(),
     role: decoded.role,
+    sessionOnly: decoded.sessionOnly === true,
     branch: user.branch || null,
     doc: user,
   };
@@ -133,6 +134,7 @@ const protectGoogleOnboarding = asyncHandler(async (req, res, next) => {
   req.user = {
     id: user._id.toString(),
     role: decoded.role,
+    sessionOnly: decoded.sessionOnly === true,
     branch: user.branch || null,
     doc: user,
   };

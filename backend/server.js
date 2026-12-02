@@ -9,6 +9,7 @@ import http from "node:http";
 import { Server as SocketServer } from "socket.io";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import { connectResourceDB, closeAllConnections } from "./config/resourceDb.js";
 
 validateEnv();
 
@@ -16,6 +17,7 @@ const PORT = process.env.PORT || 5000;
 
 async function start() {
   await connectDB();
+  await connectResourceDB();
   const httpServer = http.createServer(app);
   const io = new SocketServer(httpServer, {
     cors: {
@@ -65,6 +67,14 @@ async function start() {
         if (!conversation) throw new Error("Conversation not found");
         const participant = String(conversation.studentId) === socket.user.id || String(conversation.guideId) === socket.user.id;
         if (!participant) throw new Error("Forbidden");
+        const { UserBlock } = await import("./models/SafetyAndOutcomes.js");
+        const blocked = await UserBlock.findOne({
+          $or: [
+            { blocker: conversation.studentId, blockedUser: conversation.guideId },
+            { blocker: conversation.guideId, blockedUser: conversation.studentId },
+          ],
+        });
+        if (blocked) throw new Error("Mentorship communication is restricted");
         const now = new Date();
         const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
         const message = await Message.create({
@@ -99,6 +109,17 @@ async function start() {
     logger.error(`[server] Unhandled Rejection: ${err.message}`);
     server.close(() => process.exit(1));
   });
+
+  const shutdown = async (signal) => {
+    logger.info(`[server] ${signal} received; shutting down.`);
+    server.close(async () => {
+      await closeAllConnections();
+      process.exit(0);
+    });
+  };
+
+  process.once("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
 }
 
 start();

@@ -18,7 +18,7 @@ function linesToArray(str) {
   return str.split("\n").map((s) => s.trim()).filter(Boolean);
 }
 
-export default function AdminRoles({ fixedBranch = null, fixedDomainId = null, institutionMode = false } = {}) {
+export default function AdminRoles({ fixedBranch = null, fixedDomainId = null, institutionMode = false, guideMode = false } = {}) {
   const [branches, setBranches] = useState([]);
   const [branchFilter, setBranchFilter] = useState(fixedBranch || "all");
   const [roles, setRoles] = useState([]);
@@ -41,22 +41,22 @@ export default function AdminRoles({ fixedBranch = null, fixedDomainId = null, i
       const params = { limit: 100 };
       if (branchFilter !== "all") params.branch = branchFilter;
       if (fixedDomainId) params.domainId = fixedDomainId;
-      if (!fixedBranch) params.institutionId = scopeFilter;
-      const res = fixedBranch ? await fetchRoles(params) : await fetchManagedRoles(params);
+      if (!fixedBranch && !guideMode) params.institutionId = scopeFilter;
+      const res = guideMode || fixedBranch ? await fetchRoles(params) : await fetchManagedRoles(params);
       setRoles(res.data);
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to load roles");
     } finally {
       setLoading(false);
     }
-  }, [branchFilter, fixedBranch, fixedDomainId, scopeFilter]);
+  }, [branchFilter, fixedBranch, fixedDomainId, guideMode, scopeFilter]);
 
   useEffect(() => {
-    if (institutionMode || fixedBranch) return;
+    if (institutionMode || guideMode || fixedBranch) return;
     fetchBranches()
       .then(setBranches)
       .catch((error) => toast.error(error.response?.data?.message || "Failed to load branches"));
-  }, [fixedBranch, institutionMode]);
+  }, [fixedBranch, guideMode, institutionMode]);
   useEffect(() => {
     fetchCareerDomains()
       .then(setCareerDomains)
@@ -229,20 +229,20 @@ export default function AdminRoles({ fixedBranch = null, fixedDomainId = null, i
           {institutionMode && <p className="label-hint">Create and maintain career roles for your institution across the 12 career domains.</p>}
         </div>
         <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-          {!institutionMode && (
+          {!institutionMode && !guideMode && (
             <select className="filter-select" value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)}>
               <option value="all">All roles</option>
               <option value="platform">Platform roles</option>
               {institutions.map((institution) => <option key={institution._id} value={institution._id}>{institution.name}</option>)}
             </select>
           )}
-          {!fixedBranch && (
+          {!fixedBranch && !guideMode && (
             <select className="filter-select" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
               <option value="all">All Branches</option>
               {branches.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           )}
-          <button className="btn btn-primary" onClick={openAdd}>+ Add Role</button>
+          {!guideMode && <button className="btn btn-primary" onClick={openAdd}>+ Add Role</button>}
         </div>
       </div>
 
@@ -275,7 +275,7 @@ export default function AdminRoles({ fixedBranch = null, fixedDomainId = null, i
                 <td>
                   <div className="table-actions">
                     <button className="btn btn-outline btn-sm" onClick={() => openEdit(r)}>Edit</button>
-                    <button className="btn btn-danger btn-sm" onClick={() => handleDelete(r._id)}>Delete</button>
+                    {!guideMode && <button className="btn btn-danger btn-sm" onClick={() => handleDelete(r._id)}>Delete</button>}
                   </div>
                 </td>
               </tr>
@@ -300,7 +300,7 @@ export default function AdminRoles({ fixedBranch = null, fixedDomainId = null, i
             </div>
             <div className="form-group">
               <label>Career Domain</label>
-              <select className="filter-select" value={form.domain} disabled={Boolean(fixedDomainId)} onChange={(e) => setForm({ ...form, domain: e.target.value, subdomainId: "" })}>
+              <select className="filter-select" value={form.domain} disabled={Boolean(fixedDomainId || guideMode)} onChange={(e) => setForm({ ...form, domain: e.target.value, subdomainId: "" })}>
                 {CAREER_DOMAINS.map((domain) => <option key={domain.id} value={domain.title}>{domain.title}</option>)}
               </select>
             </div>
@@ -323,9 +323,11 @@ export default function AdminRoles({ fixedBranch = null, fixedDomainId = null, i
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label>{institutionMode ? "Department / Branch" : "Branch"}</label>
+                <label>{institutionMode ? "Department / Branch" : "Branch (display metadata)"}</label>
                 {institutionMode ? (
                   <input type="text" maxLength={20} value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })} placeholder="e.g. CSE" />
+                ) : guideMode ? (
+                  <input type="text" value={form.branch} readOnly aria-readonly="true" />
                 ) : (
                   <select
                     className="filter-select"

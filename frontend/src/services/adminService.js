@@ -1,7 +1,7 @@
-import api from "./api.js";
+import api, { clearAuthSession, ensureCsrfToken } from "./api.js";
 
-export function loginAdmin(email, password) {
-  return api.post("/admin/login", { email, password }).then((r) => r.data);
+export function loginAdmin(email, password, sessionOnly = false) {
+  return api.post("/admin/login", { email, password, sessionOnly }).then((r) => r.data);
 }
 
 export function refreshAdmin() {
@@ -9,7 +9,11 @@ export function refreshAdmin() {
 }
 
 export function logoutAdmin() {
-  return api.post("/admin/logout").then((r) => r.data);
+  return ensureCsrfToken()
+    .then((csrfToken) =>
+      api.post("/auth/logout", {}, { headers: { "X-CSRF-Token": csrfToken } }).then((r) => r.data)
+    )
+    .finally(() => clearAuthSession({ broadcast: true }));
 }
 
 export function fetchAdminMe() {

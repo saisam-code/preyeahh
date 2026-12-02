@@ -41,6 +41,8 @@ export const createResourceRules = [
   body("provider").optional().isString().trim().isLength({ max: 80 }),
   body("tags").optional().isArray({ max: 20 }),
   body("branches").optional().isArray({ max: 20 }),
+  body("roleIds").optional().isArray({ min: 1, max: 20 }),
+  body("roleIds.*").optional().isMongoId(),
   body("difficulty").optional().isIn(DIFFICULTIES),
   body("estimatedDuration").optional().isInt({ min: 0 }).toInt(),
 ];

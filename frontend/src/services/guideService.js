@@ -4,16 +4,16 @@ export function fetchGuides() {
   return api.get("/guides").then((r) => r.data.data);
 }
 
-export function fetchGuideBranchOverview() {
-  return api.get("/guides/me/branch-overview").then((r) => r.data.data);
+export function fetchGuideOverview() {
+  return api.get("/guides/me/overview").then((r) => r.data.data);
 }
 
 export function setGuideStatus(id, status) {
   return api.put(`/guides/${id}/status`, { status }).then((r) => r.data.data);
 }
 
-export function assignGuideRoles(id, roleNames) {
-  return api.put(`/guides/${id}/roles`, { roleNames }).then((r) => r.data.data);
+export function assignGuideRoles(id, roleIds) {
+  return api.put(`/guides/${id}/roles`, { roleIds }).then((r) => r.data.data);
 }
 
 export function assignGuideDomain(id, domainId) {

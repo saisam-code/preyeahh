@@ -1,7 +1,7 @@
 import express from "express";
 import { getRoles, getManagedRoles, getRoleById, createRole, updateRole, deleteRole } from "../controllers/roleController.js";
 
-import { protect, authorize } from "../middleware/auth.js";
+import { protect, authorize, optionalAuth } from "../middleware/auth.js";
 import validate from "../middleware/validate.js";
 import {
   createRoleRules,
@@ -13,15 +13,15 @@ import {
 
 const router = express.Router();
 
-router.get("/", protect, listQueryRules, validate, getRoles);
+router.get("/", optionalAuth, listQueryRules, validate, getRoles);
 router.get("/manage", protect, authorize("admin", "institution"), managedRoleQueryRules, validate, getManagedRoles);
-router.get("/:id", protect, idParamRule, validate, getRoleById);
+router.get("/:id", optionalAuth, idParamRule, validate, getRoleById);
 
-// Admin + approved Guide (branch-scoped inside the controller)
-router.post("/", protect, authorize("admin", "guide", "institution"), createRoleRules, validate, createRole);
+// Admin + institution users create catalog entries; guides edit assigned role records.
+router.post("/", protect, authorize("admin", "institution"), createRoleRules, validate, createRole);
 router.put("/:id", protect, authorize("admin", "guide", "institution"), updateRoleRules, validate, updateRole);
 
-// Admin or branch guide
-router.delete("/:id", protect, authorize("admin", "guide", "institution"), idParamRule, validate, deleteRole);
+// Admin and institutions manage catalog entries; guides are checked against assigned role records.
+router.delete("/:id", protect, authorize("admin", "institution"), idParamRule, validate, deleteRole);
 
 export default router;

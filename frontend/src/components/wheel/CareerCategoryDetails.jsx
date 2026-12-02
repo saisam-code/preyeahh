@@ -8,6 +8,7 @@ export default function CareerCategoryDetails({
   onToggleCareer,
   onAddDomainInterest,
   isDomainSelected,
+  publicMode = false,
 }) {
   if (!domain) {
     return (
@@ -92,7 +93,7 @@ export default function CareerCategoryDetails({
         {domain.description}
       </p>
 
-      {domain.id === "government-careers" && (
+      {!publicMode && domain.id === "government-careers" && (
         <Link to="/explore-careers?section=exams" className="btn btn-outline domain-government-link">
           Explore Government Exams <FaArrowRight aria-hidden="true" />
         </Link>

@@ -12,6 +12,7 @@ const resourceSchema = new mongoose.Schema(
     },
     url: { type: String, required: true, unique: true, trim: true },
     provider: { type: String, default: "", trim: true },
+    technology: { type: String, default: "", trim: true, maxlength: 50 },
     domainIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "CareerDomain", index: true }],
     subdomainIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "CareerSubdomain", index: true }],
     roleIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Role" }],

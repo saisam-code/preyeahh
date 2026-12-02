@@ -8367,3 +8367,622 @@ body.dark .hero-stat-card:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── PUBLIC LANDING & CATALOG ── */
+.public-header-right,
+.public-header-controls,
+.public-main-nav {
+  display: flex;
+  align-items: center;
+}
+
+.public-header-right {
+  gap: 1.5rem;
+}
+
+.public-header-controls {
+  gap: 0.75rem;
+}
+
+.public-main-nav {
+  gap: 1.25rem;
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+
+.public-main-nav a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.public-main-nav a:hover,
+.public-footer-links a:hover {
+  color: var(--primary);
+}
+
+.landing-page {
+  padding-bottom: 4rem;
+}
+
+.landing-hero-wrap {
+  padding: clamp(2.5rem, 7vw, 6rem) 1.5rem;
+  background:
+    radial-gradient(ellipse at 82% 18%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 40%),
+    var(--bg);
+}
+
+.landing-hero-content {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.7fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+}
+
+.landing-hero-copy h1 {
+  max-width: 800px;
+  margin: 1.1rem 0;
+  font-size: clamp(2.6rem, 6vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.landing-hero-copy h1 span {
+  display: block;
+  color: var(--primary);
+}
+
+.landing-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--primary);
+  font-size: var(--font-size-sm);
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.landing-lede {
+  max-width: 660px;
+  color: var(--text-muted);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  line-height: 1.65;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.landing-note {
+  margin-top: 1rem;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.landing-hero-card,
+.landing-step-card,
+.landing-role-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.landing-hero-card {
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  box-shadow: var(--shadow-float);
+}
+
+.landing-card-icon {
+  width: 2.8rem;
+  height: 2.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.85rem;
+  background: var(--primary-bg);
+  color: var(--primary);
+  font-size: 1.25rem;
+}
+
+.landing-card-kicker {
+  margin-top: 1.4rem;
+  color: var(--primary);
+  font-size: var(--font-size-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.landing-hero-card h2 {
+  margin: 0.45rem 0 0.75rem;
+  font-size: var(--font-size-xl);
+}
+
+.landing-hero-card p:not(.landing-card-kicker),
+.landing-step-card p,
+.landing-role-card p,
+.landing-final-cta p:not(.landing-eyebrow) {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.landing-hero-card a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 1.2rem;
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.landing-content {
+  width: min(1200px, calc(100% - 3rem));
+  margin: 0 auto;
+}
+
+.landing-section {
+  padding: clamp(3rem, 7vw, 5.5rem) 0 0;
+}
+
+.landing-section-heading {
+  max-width: 720px;
+  margin: 0 auto 2rem;
+  text-align: center;
+}
+
+.landing-section-heading .landing-eyebrow {
+  justify-content: center;
+}
+
+.landing-section-heading h2,
+.landing-final-cta h2 {
+  margin: 0.65rem 0;
+  font-size: clamp(1.7rem, 3.5vw, 2.6rem);
+  letter-spacing: -0.025em;
+}
+
+.landing-section-heading > p:last-child {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.landing-step-grid,
+.landing-role-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.landing-step-card,
+.landing-role-card {
+  position: relative;
+  padding: 1.5rem;
+}
+
+.landing-step-number {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  color: var(--text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 800;
+}
+
+.landing-step-card h3,
+.landing-role-card h3 {
+  margin: 1rem 0 0.45rem;
+}
+
+.landing-role-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.landing-role-card > svg {
+  color: var(--primary);
+  font-size: 1.25rem;
+}
+
+.landing-final-cta,
+.career-wheel-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: clamp(3rem, 7vw, 5rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-mid);
+}
+
+.landing-final-cta h2 {
+  margin-top: 0;
+}
+
+.landing-final-cta .landing-eyebrow {
+  margin-bottom: 0.75rem;
+}
+
+.career-wheel-page {
+  width: min(1240px, calc(100% - 3rem));
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 4rem) 0;
+}
+
+.career-wheel-intro {
+  max-width: 780px;
+  margin: 0 auto 2rem;
+  text-align: center;
+}
+
+.career-wheel-intro .landing-eyebrow {
+  justify-content: center;
+}
+
+.career-wheel-intro h1 {
+  margin: 0.7rem 0;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  letter-spacing: -0.035em;
+}
+
+.career-wheel-intro > p:not(.landing-eyebrow) {
+  margin: 0 auto 1.25rem;
+  max-width: 680px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.career-wheel-explorer {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 2rem;
+}
+
+.career-wheel-visual {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.career-wheel-hint,
+.career-wheel-status {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.career-wheel-hint {
+  padding: 0.75rem 0 0.25rem;
+}
+
+.career-wheel-status {
+  padding: 2rem;
+}
+
+.career-wheel-cta {
+  margin-top: 2rem;
+}
+
+.career-wheel-cta h2 {
+  margin-bottom: 0.4rem;
+}
+
+.career-wheel-cta p {
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .landing-hero-content,
+  .career-wheel-explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-hero-card {
+    max-width: 620px;
+  }
+
+  .landing-role-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .public-header-right {
+    gap: 0.6rem;
+  }
+
+  .public-main-nav {
+    display: none;
+  }
+
+  .public-header-auth-actions {
+    display: flex !important;
+    gap: 0.4rem !important;
+  }
+
+  .public-header-auth-actions a[href="/login"] {
+    display: none;
+  }
+
+  .public-header-auth-actions .btn {
+    padding: 0.4rem 0.65rem !important;
+    font-size: var(--font-size-xs) !important;
+  }
+
+  .landing-step-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-final-cta,
+  .career-wheel-cta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .landing-content,
+  .career-wheel-page {
+    width: calc(100% - 2rem);
+  }
+
+  .landing-role-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ── URL-ROUTED DISCOVERY CAPABILITIES ── */
+.discovery-breadcrumb,
+.discovery-capability-nav,
+.discovery-role-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.discovery-breadcrumb {
+  margin: 0.75rem 0 1rem;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.discovery-breadcrumb a,
+.discovery-role-actions a,
+.discovery-capability-nav a {
+  color: var(--primary);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.discovery-breadcrumb-count,
+.explore-result-count {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.discovery-capability-nav {
+  margin: 1rem 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.discovery-capability-nav a {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--surface);
+}
+
+.discovery-capability-nav a.active,
+.discovery-capability-nav a:hover {
+  background: var(--primary-bg);
+  border-color: var(--primary);
+}
+
+.discovery-role-actions {
+  margin-top: 0.75rem;
+}
+
+.discovery-role-actions a {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-mid);
+  font-size: var(--font-size-xs);
+}
+
+.discovery-role-actions button {
+  min-height: 36px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-mid);
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.discovery-role-actions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.discovery-role-actions a:hover {
+  border-color: var(--primary);
+}
+
+.explore-result-count {
+  margin: 0.75rem 0;
+}
+
+.discovery-role-detail,
+.discovery-capability-section,
+.discovery-selected-job {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.discovery-role-detail > a {
+  color: var(--primary);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.discovery-role-detail > p,
+.discovery-capability-page p {
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.discovery-role-section {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.discovery-role-section h3 {
+  margin-bottom: 0.5rem;
+}
+
+.discovery-role-section ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.discovery-role-section li small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.discovery-filter-row,
+.discovery-form,
+.discovery-result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.discovery-form {
+  align-items: end;
+}
+
+.discovery-field {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+
+.discovery-field input,
+.discovery-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.discovery-role-list,
+.discovery-record-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.discovery-role-card,
+.discovery-record-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.discovery-role-card label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.discovery-role-card label span {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.discovery-role-card small {
+  color: var(--text-muted);
+}
+
+.discovery-role-card a,
+.discovery-selected-job button {
+  color: var(--primary);
+  font-weight: 650;
+}
+
+.discovery-record-list {
+  list-style: none;
+  padding: 0;
+}
+
+.discovery-status,
+.discovery-empty {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-muted);
+}
+
+.discovery-generated-result {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-left: 3px solid var(--warning);
+  background: var(--surface-mid);
+}
+
+.discovery-generated-result strong,
+.discovery-disclaimer {
+  color: var(--warning);
+}
+
+.discovery-disclaimer {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 600px) {
+  .discovery-role-card,
+  .discovery-record-list li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

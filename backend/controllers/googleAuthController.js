@@ -70,9 +70,10 @@ export async function initiateGoogleAuth(req, res) {
       return res.redirect(`${getClientUrl()}/login?google_error=role_not_supported`);
     }
     const role = requestedRole === "guide" ? "guide" : "student";
+    const sessionOnly = req.query.sessionOnly === "true";
 
     // Generate a cryptographically random state value to prevent CSRF
-    const state = crypto.randomBytes(32).toString("hex") + "__" + role;
+    const state = `${crypto.randomBytes(32).toString("hex")}__${role}__${sessionOnly ? "1" : "0"}`;
 
     // Store state in a short-lived httpOnly cookie
     res.cookie(STATE_COOKIE, state, stateCookieOptions());
@@ -113,7 +114,9 @@ export async function handleGoogleCallback(req, res) {
       return res.redirect(`${clientUrl}/login?google_error=state_mismatch`);
     }
     
-    const role = returnedState.split("__")[1] || "student";
+    const [, stateRole, sessionOnlyFlag] = returnedState.split("__");
+    const role = stateRole || "student";
+    const sessionOnly = sessionOnlyFlag === "1";
 
     if (!code) {
       return res.redirect(`${clientUrl}/login?google_error=no_code`);
@@ -198,18 +201,22 @@ export async function handleGoogleCallback(req, res) {
       }
 
       if (guide.googlePendingOnboarding) {
-        const onboardingToken = signOnboardingToken(guide._id, "guide");
+        const onboardingToken = signOnboardingToken(guide._id, "guide", sessionOnly);
         const displayName = encodeURIComponent(guide.name || "");
-        return res.redirect(`${clientUrl}/google-onboarding#token=${onboardingToken}&role=guide&name=${displayName}`);
+        return res.redirect(`${clientUrl}/google-onboarding#token=${onboardingToken}&role=guide&name=${displayName}&sessionOnly=${sessionOnly ? "1" : "0"}`);
       }
 
+      if (guide.status === "rejected") {
+        logger.warn("[google-auth] Guide account rejected:", email);
+        return res.redirect(`${clientUrl}/login?role=guide&google_error=guide_rejected`);
+      }
       if (guide.status !== "approved") {
         logger.warn("[google-auth] Guide account pending approval:", email);
-        return res.redirect(`${clientUrl}/login?google_error=guide_pending_approval`);
+        return res.redirect(`${clientUrl}/login?role=guide&google_error=guide_pending_approval`);
       }
       
-      const accessToken = issueTokens(res, guide, "guide");
-      return res.redirect(`${clientUrl}/google-callback#token=${accessToken}&role=guide`);
+      const accessToken = issueTokens(res, guide, "guide", { sessionOnly });
+      return res.redirect(`${clientUrl}/google-callback#token=${accessToken}&role=guide&sessionOnly=${sessionOnly ? "1" : "0"}`);
     }
 
     // ── 7. Handle Student Role ────────────────────────────────────────────────
@@ -254,13 +261,13 @@ export async function handleGoogleCallback(req, res) {
     }
 
     if (student.googlePendingOnboarding) {
-      const onboardingToken = signOnboardingToken(student._id, "student");
+      const onboardingToken = signOnboardingToken(student._id, "student", sessionOnly);
       const displayName = encodeURIComponent(student.name || "");
-      return res.redirect(`${clientUrl}/google-onboarding#token=${onboardingToken}&role=student&name=${displayName}`);
+      return res.redirect(`${clientUrl}/google-onboarding#token=${onboardingToken}&role=student&name=${displayName}&sessionOnly=${sessionOnly ? "1" : "0"}`);
     }
 
-    const accessToken = issueTokens(res, student, "student");
-    return res.redirect(`${clientUrl}/google-callback#token=${accessToken}&role=student`);
+    const accessToken = issueTokens(res, student, "student", { sessionOnly });
+    return res.redirect(`${clientUrl}/google-callback#token=${accessToken}&role=student&sessionOnly=${sessionOnly ? "1" : "0"}`);
   } catch (err) {
     logger.error("[google-auth] Unexpected error in callback:", err.message);
     return res.redirect(`${getClientUrl()}/login?google_error=server_error`);

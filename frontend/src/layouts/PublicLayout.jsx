@@ -11,6 +11,7 @@ export default function PublicLayout() {
     user?.role === "guide" ? "/guide-panel" :
     user?.role === "parent" ? "/parent-portal" :
     user?.role === "institution" ? "/institution-portal" :
+    user?.role === "admin" ? "/admin" :
     "/dashboard";
 
   return (
@@ -39,8 +40,14 @@ export default function PublicLayout() {
             </span>
           </Link>
 
-          {/* Right Actions: Login & Get Started OR Open Workspace */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+          <div className="public-header-right">
+            <div className="public-main-nav" role="navigation" aria-label="Public navigation">
+              <Link to="/">Home</Link>
+              <Link to="/about">About</Link>
+              <Link to="/career-wheel">Career wheel</Link>
+            </div>
+
+            <div className="public-header-controls">
             <ThemeToggle />
 
             <div className="public-header-auth-actions" style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
@@ -88,7 +95,7 @@ export default function PublicLayout() {
               </>
             )}
             </div>
-
+            </div>
           </div>
         </div>
       </header>
@@ -108,9 +115,10 @@ export default function PublicLayout() {
             </span>
           </div>
 
-          <div className="public-footer-links" style={{ display: "flex", alignItems: "center", gap: "1.5rem", fontSize: "var(--font-size-sm)", color: "var(--text-muted)" }}>
+          <div className="public-footer-links" role="navigation" aria-label="Footer navigation" style={{ display: "flex", alignItems: "center", gap: "1.5rem", fontSize: "var(--font-size-sm)", color: "var(--text-muted)" }}>
             <Link to="/" style={{ textDecoration: "none", color: "inherit" }}>Home</Link>
             <Link to="/about" style={{ textDecoration: "none", color: "inherit" }}>About</Link>
+            <Link to="/career-wheel" style={{ textDecoration: "none", color: "inherit" }}>Career wheel</Link>
             <Link to="/get-started" style={{ textDecoration: "none", color: "inherit" }}>Get Started</Link>
             <Link to="/login" style={{ textDecoration: "none", color: "inherit" }}>Sign In</Link>
           </div>

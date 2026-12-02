@@ -4,6 +4,6 @@ import { getCareerDomains } from "../controllers/careerDomainController.js";
 
 const router = express.Router();
 
-router.get("/", protect, getCareerDomains);
+router.get("/", getCareerDomains);
 
 export default router;

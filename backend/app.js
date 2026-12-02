@@ -34,11 +34,23 @@ import careerDomainRoutes from "./routes/careerDomainRoutes.js";
 import careerSubdomainRoutes from "./routes/careerSubdomainRoutes.js";
 import exploreRoutes from "./routes/exploreRoutes.js";
 import mentorshipRoutes from "./routes/mentorshipRoutes.js";
+import mongoose from "mongoose";
+import { getResourceDBStatus, resourceConnection } from "./config/resourceDb.js";
+import authRoutes from "./routes/authRoutes.js";
+import plannerSplitRoutes from "./routes/plannerSplitRoutes.js";
+import institutionRoutes from "./routes/institutionRoutes.js";
+import safetyRoutes from "./routes/safetyRoutes.js";
+import experienceRoutes from "./routes/experienceRoutes.js";
+import publicCareerRoutes from "./routes/publicCareerRoutes.js";
+import publicCatalogRoutes from "./routes/publicCatalogRoutes.js";
+import adminCatalogRoutes from "./routes/adminCatalogRoutes.js";
+import { requestContext } from "./middleware/requestContext.js";
 
 const app = express();
 
 // ── Security & parsing middleware ──────────────────────────────
 app.set("trust proxy", 1); // required behind Render's proxy for rate-limit/IP + secure cookies
+app.use(requestContext);
 
 app.use(helmet());
 app.use(compression());
@@ -85,9 +97,52 @@ const globalLimiter = rateLimit({
 app.use("/api", globalLimiter);
 
 // ── Health check ────────────────────────────────────────────────
-app.get("/api/health", (req, res) => {
-  res.status(200).json(
-    new ApiResponse(200, { uptime: process.uptime(), timestamp: Date.now() }, "Preyeahh API is healthy")
+app.get("/api/health", async (req, res) => {
+  const startedAt = process.hrtime.bigint();
+  const pingUserDb = async () => {
+    if (mongoose.connection.readyState !== 1) {
+      return { status: "down", latencyMs: null };
+    }
+    const pingStarted = process.hrtime.bigint();
+    await mongoose.connection.db.admin().ping();
+    return {
+      status: "up",
+      latencyMs: Number(process.hrtime.bigint() - pingStarted) / 1_000_000,
+    };
+  };
+  const pingResourceDb = async () => {
+    const resourceStatus = getResourceDBStatus();
+    if (resourceStatus.status !== "up") {
+      return { ...resourceStatus, latencyMs: null };
+    }
+    const pingStarted = process.hrtime.bigint();
+    await resourceConnection.db.admin().ping();
+    return {
+      ...resourceStatus,
+      latencyMs: Number(process.hrtime.bigint() - pingStarted) / 1_000_000,
+    };
+  };
+
+  const [userDb, resourceDb] = await Promise.all([
+    pingUserDb().catch(() => ({ status: "down", latencyMs: null })),
+    pingResourceDb().catch(() => ({ ...getResourceDBStatus(), latencyMs: null })),
+  ]);
+
+  res.status(userDb.status === "up" ? 200 : 503).json(
+    new ApiResponse(
+      userDb.status === "up" ? 200 : 503,
+      {
+        uptime: process.uptime(),
+        timestamp: Date.now(),
+        responseTimeMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,
+        userDb: {
+          ...userDb,
+          name: mongoose.connection.name || process.env.USER_DB_NAME || "preyeah",
+        },
+        resourceDb,
+      },
+      "Preyeahh API health"
+    )
   );
 });
 
@@ -98,8 +153,10 @@ app.use("/api/branches", branchRoutes);
 app.use("/api/guides", guideRoutes);
 app.use("/api/guidance", guidanceRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/admin/catalog", adminCatalogRoutes);
 app.use("/api/role-requests", roleRequestRoutes);
 app.use("/api/auth", googleAuthRoutes);
+app.use("/api/auth", authRoutes);
 app.use("/api/auth/extended", extendedAuthRoutes);
 
 // ── AI learning modules (student-facing) ──
@@ -113,12 +170,18 @@ app.use("/api/performance", performanceRoutes);
 // ── Career Intelligence, Personal Planner & Student Development ──
 app.use("/api/career-intelligence", careerIntelligenceRoutes);
 app.use("/api/planner", plannerRoutes);
+app.use("/api/planner-v2", plannerSplitRoutes);
+app.use("/api/institution", institutionRoutes);
+app.use("/api/safety", safetyRoutes);
+app.use("/api/experience", experienceRoutes);
 app.use("/api/development", studentDevelopmentRoutes);
 app.use("/api/government-careers", governmentCareersRoutes);
 app.use("/api/career-domains", careerDomainRoutes);
 app.use("/api/career-subdomains", careerSubdomainRoutes);
 app.use("/api/explore", exploreRoutes);
 app.use("/api/mentorship", mentorshipRoutes);
+app.use("/api/public/careers", publicCareerRoutes);
+app.use("/api/catalog", publicCatalogRoutes);
 
 // ── 404 + centralized error handler (must be last) ───────────────
 app.use(notFound);

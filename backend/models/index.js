@@ -35,3 +35,10 @@ import "./ParentLink.js";
 import "./AuditLog.js";
 import "./SafetyAndOutcomes.js";
 import "./GovernmentCareer.js";
+import { registerResourceModels } from "./resources/index.js";
+
+registerResourceModels();
+import "./UserDomainModels.js";
+import "./PlannerModels.js";
+import "./InstitutionEcosystemModels.js";
+import "./ModerationModels.js";

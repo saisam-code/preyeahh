@@ -1,18 +1,33 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import api, { setAccessToken, getAccessToken, setActiveRole, getActiveRole } from "../services/api.js";
+import api, {
+  setAccessToken,
+  getAccessToken,
+  setActiveRole,
+  getActiveRole,
+  ensureCsrfToken,
+  clearAuthSession,
+} from "../services/api.js";
+import {
+  getSessionValue,
+  isAuthSessionOnly,
+  publishAuthChange,
+  setAuthSessionOnly,
+  setSessionValue,
+  subscribeToAuthChanges,
+} from "../services/sessionState.js";
+import { createIdleTimeoutManager } from "../services/parentIdleTimeout.js";
 
 const AuthContext = createContext(null);
 const USER_STORAGE_KEY = "pp_user";
 
 function storeUser(user) {
-  if (user) localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-  else localStorage.removeItem(USER_STORAGE_KEY);
+  setSessionValue(USER_STORAGE_KEY, user ? JSON.stringify(user) : null);
 }
 
 function loadStoredUser() {
   try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    const raw = getSessionValue(USER_STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -64,15 +79,23 @@ export function AuthProvider({ children }) {
         setUser(data.data);
         storeUser(data.data);
       } catch {
-        setAccessToken(null);
-        setActiveRole(null);
-        storeUser(null);
+        clearAuthSession({ broadcast: true });
         setUser(null);
       } finally {
         setInitialized(true);
       }
     })();
   }, []);
+
+  useEffect(() => subscribeToAuthChanges((message) => {
+    if (message.action === "activity") return;
+    if (message.action !== "session" || message.sessionOnly !== false) {
+      clearAuthSession();
+      setUser(null);
+      setInitialized(true);
+    }
+    window.location.reload();
+  }), []);
 
   const registerParent = useCallback(async (payload) => {
     setLoading(true);
@@ -99,19 +122,22 @@ export function AuthProvider({ children }) {
     if (accessToken) setAccessToken(accessToken);
     if (role) setActiveRole(role);
     storeUser(user);
+    if ((role || user?.role) === "parent") setSessionValue("pp_parent_last_activity", String(Date.now()));
     setUser(user);
+    publishAuthChange("session", role || user?.role || null, { sessionOnly: isAuthSessionOnly() });
   }, []);
 
   // Shared manual (email/password) login for student, guide, parent, institution.
-  const login = useCallback(async (role, { email, password }) => {
+  const login = useCallback(async (role, { email, password, sessionOnly = false }) => {
     setLoading(true);
+    setAuthSessionOnly(sessionOnly);
     try {
       const path =
         role === "guide" ? "/guides/login" :
         role === "parent" ? "/auth/extended/parent/login" :
         role === "institution" ? "/auth/extended/institution/login" :
         "/students/login";
-      const { data } = await api.post(path, { email, password });
+      const { data } = await api.post(path, { email, password, sessionOnly });
       const loggedInUser = data.data.user;
 
       setSession({
@@ -137,20 +163,64 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
-    const role = getActiveRole();
     try {
-      if (role === "guide") await api.post("/guides/logout");
-      else if (role === "student") await api.post("/students/logout");
-      else if (role === "parent") await api.post("/auth/extended/parent/logout");
-      else if (role === "institution") await api.post("/auth/extended/institution/logout");
+      const csrfToken = await ensureCsrfToken();
+      await api.post("/auth/logout", {}, { headers: { "X-CSRF-Token": csrfToken } });
     } catch {
       // local state clears regardless of network outcome
     }
-    setAccessToken(null);
-    setActiveRole(null);
-    storeUser(null);
+    clearAuthSession({ broadcast: true });
     setUser(null);
   }, []);
+
+  useEffect(() => {
+    if (user?.role !== "parent") return undefined;
+
+    const storedActivity = Number(getSessionValue("pp_parent_last_activity"));
+    const initialActivityAt = Number.isFinite(storedActivity) && storedActivity > 0
+      ? storedActivity
+      : Date.now();
+    let lastPersistedAt = initialActivityAt;
+    let lastBroadcastAt = 0;
+
+    if (!storedActivity) setSessionValue("pp_parent_last_activity", String(initialActivityAt));
+
+    const idleTimeout = createIdleTimeoutManager({
+      initialActivityAt,
+      onTimeout: () => { void logout(); },
+      onActivity: (timestamp, broadcast) => {
+        if (timestamp - lastPersistedAt >= 5000) {
+          setSessionValue("pp_parent_last_activity", String(timestamp));
+          lastPersistedAt = timestamp;
+        }
+        if (broadcast && timestamp - lastBroadcastAt >= 5000) {
+          publishAuthChange("activity", "parent", { timestamp });
+          lastBroadcastAt = timestamp;
+        }
+      },
+    });
+
+    const recordActivity = () => idleTimeout.recordActivity(Date.now(), true);
+    const onCrossTabActivity = (message) => {
+      if (message.action === "activity" && message.role === "parent") {
+        idleTimeout.recordActivity(Number(message.timestamp), false);
+      }
+    };
+    const unsubscribe = subscribeToAuthChanges(onCrossTabActivity);
+    const activityEvents = ["pointerdown", "keydown", "touchstart", "scroll", "mousemove"];
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, recordActivity, { passive: true }));
+    const checkOnVisibility = () => {
+      if (document.visibilityState === "visible") idleTimeout.check();
+    };
+    document.addEventListener("visibilitychange", checkOnVisibility);
+
+    return () => {
+      idleTimeout.stop();
+      unsubscribe();
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, recordActivity));
+      document.removeEventListener("visibilitychange", checkOnVisibility);
+    };
+  }, [user?.role, logout]);
 
   const value = useMemo(
     () => ({

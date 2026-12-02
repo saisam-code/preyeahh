@@ -4,7 +4,7 @@ import {
   loginGuide,
   completeGoogleGuideOnboarding,
   getMe,
-  getGuideBranchOverview,
+  getGuideOverview,
   listGuides,
   setGuideStatus,
   assignGuideRoles,
@@ -31,6 +31,7 @@ import {
 } from "../validators/guideValidator.js";
 import { conversationIdRule, sendMentorshipMessageRules } from "../validators/mentorshipValidator.js";
 import { authLimiter } from "../middleware/rateLimiters.js";
+import { requireCsrf } from "../middleware/csrf.js";
 
 const router = express.Router();
 
@@ -41,11 +42,11 @@ const refreshLimiter = rateLimit({
 
 router.post("/login", authLimiter, loginRules, validate, loginGuide);
 router.post("/google-onboarding", authLimiter, protectGoogleOnboarding, googleGuideOnboardingRules, validate, completeGoogleGuideOnboarding);
-router.post("/refresh", refreshLimiter, refreshToken);
-router.post("/logout", logoutGuide);
+router.post("/refresh", refreshLimiter, requireCsrf, refreshToken);
+router.post("/logout", requireCsrf, logoutGuide);
 
 router.get("/me", protect, authorize("guide"), getMe);
-router.get("/me/branch-overview", protect, authorize("guide"), getGuideBranchOverview);
+router.get("/me/overview", protect, authorize("guide"), getGuideOverview);
 router.get("/me/conversations", protect, authorize("guide"), listConversations);
 router.get("/me/conversations/:id", protect, authorize("guide"), conversationIdRule, validate, getConversation);
 router.post("/me/conversations/:id/messages", protect, authorize("guide"), sendMentorshipMessageRules, validate, sendMessage);

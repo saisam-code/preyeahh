@@ -29,7 +29,7 @@ router.patch("/:id", protect, authorize("admin", "guide"), updateResourceRules, 
 // Student
 router.post("/recommend", protect, authorize("student"), recommendRules, validate, recommendResources);
 
-// Admin or branch guide — curate the library
+// Admin and guides may curate resources; guides are restricted to assigned roles.
 router.post("/", protect, authorize("admin", "guide"), createResourceRules, validate, createResource);
 router.delete("/:id", protect, authorize("admin", "guide"), idParamRule, validate, deleteResource);
 

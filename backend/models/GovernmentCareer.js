@@ -22,15 +22,15 @@ const syllabusSubjectSchema = new mongoose.Schema(
 const syllabusPaperSchema = new mongoose.Schema(
   {
     paperName: { type: String, required: true },
-    durationMinutes: { type: Number, default: 120 },
-    totalMarks: { type: Number, default: 100 },
+    durationMinutes: { type: Number, default: null },
+    totalMarks: { type: Number, default: null },
     questionType: {
       type: String,
       enum: ["Objective (MCQ)", "Descriptive / Written", "Skill / Practical Test", "Interview / Viva"],
-      default: "Objective (MCQ)",
+      default: undefined,
     },
-    negativeMarking: { type: String, default: "0.25 marks per wrong answer" },
-    languages: { type: [String], default: ["English", "Hindi"] },
+    negativeMarking: { type: String, default: "" },
+    languages: { type: [String], default: [] },
     subjects: [syllabusSubjectSchema],
   },
   { _id: false }
@@ -68,7 +68,7 @@ const governmentJobSchema = new mongoose.Schema(
     level: {
       type: String,
       enum: ["Central Government", "State Government", "Public Sector Undertaking (PSU)", "Judiciary", "Autonomous Body"],
-      default: "Central Government",
+      default: undefined,
       index: true,
     },
     stateName: { type: String, default: "", index: true },
@@ -77,17 +77,17 @@ const governmentJobSchema = new mongoose.Schema(
     group: {
       type: String,
       enum: ["Group A", "Group B", "Group C", "Group D", "Officer Cadre", "Executive"],
-      default: "Group B",
+      default: undefined,
     },
     gazettedStatus: {
       type: String,
       enum: ["Gazetted", "Non-Gazetted"],
-      default: "Non-Gazetted",
+      default: undefined,
     },
     tenureType: {
       type: String,
       enum: ["Permanent", "Contractual", "Deputation", "Short Service Commission"],
-      default: "Permanent",
+      default: undefined,
     },
     overview: { type: String, required: true },
     responsibilities: { type: [String], default: [] },
@@ -115,7 +115,7 @@ const governmentJobSchema = new mongoose.Schema(
         required: true,
         index: true,
       },
-      requiredSpecialization: { type: String, default: "Any discipline from a recognized University" },
+      requiredSpecialization: { type: String, default: "" },
       minAge: { type: Number, default: null },
       maxAge: { type: Number, default: null },
       ageRelaxations: [
@@ -124,10 +124,10 @@ const governmentJobSchema = new mongoose.Schema(
           relaxationYears: { type: Number },
         },
       ],
-      finalYearEligible: { type: Boolean, default: true },
-      nationality: { type: String, default: "Citizen of India (or subject of Nepal/Bhutan as per rules)" },
+      finalYearEligible: { type: Boolean, default: null },
+      nationality: { type: String, default: "" },
       physicalStandards: {
-        required: { type: Boolean, default: false },
+        required: { type: Boolean, default: null },
         minHeightMaleCm: { type: Number, default: null },
         minHeightFemaleCm: { type: Number, default: null },
         chestMaleCm: { type: String, default: "" },
@@ -135,7 +135,7 @@ const governmentJobSchema = new mongoose.Schema(
         physicalEfficiencyTest: { type: String, default: "" },
         notes: { type: String, default: "" },
       },
-      medicalStandards: { type: String, default: "Must meet standard Central/State government physical fitness criteria." },
+      medicalStandards: { type: String, default: "" },
       experienceRequired: { type: String, default: "" },
     },
 
@@ -159,7 +159,7 @@ const governmentJobSchema = new mongoose.Schema(
         ],
         required: true,
       },
-      selectionStages: { type: [String], default: ["Preliminary Examination", "Main Examination", "Personal Interview / Document Verification"] },
+      selectionStages: { type: [String], default: [] },
       examFrequency: { type: String, default: "" },
       attemptsAllowed: {
         general: { type: mongoose.Schema.Types.Mixed, default: null },
@@ -182,18 +182,18 @@ const governmentJobSchema = new mongoose.Schema(
       basicPay: { type: Number, default: null },
       gradePay: { type: Number, default: null },
       approxGrossMonthly: {
-        classXCity: { type: Number, default: 75000 }, // Tier 1 metro
-        classYCity: { type: Number, default: 68000 }, // Tier 2
-        classZCity: { type: Number, default: 63000 }, // Tier 3 / Rural
+        classXCity: { type: Number, default: null },
+        classYCity: { type: Number, default: null },
+        classZCity: { type: Number, default: null },
       },
       approxInHandMonthly: {
-        min: { type: Number, default: 58000 },
-        max: { type: Number, default: 68000 },
+        min: { type: Number, default: null },
+        max: { type: Number, default: null },
       },
-      allowances: { type: [String], default: ["Dearness Allowance (DA at prevailing rate)", "House Rent Allowance (HRA: 9% - 27%)", "Transport Allowance (TA)", "Medical Allowance (CGHS)"] },
-      benefits: { type: [String], default: ["National Pension System (NPS) with 14% Govt contribution", "Gratuity and Leave Encashment", "Leave Travel Concession (LTC)", "Government Quarters / Accommodation eligibility", "Job Security and Tenure Protection"] },
-      deductionsBreakdown: { type: String, default: "10% of (Basic + DA) for NPS + Income Tax (TDS) + CGEGIS + CGHS contribution." },
-      cityVariationNote: { type: String, default: "In-hand salary varies based on city classification (X: 27% HRA, Y: 18% HRA, Z: 9% HRA)." },
+      allowances: { type: [String], default: [] },
+      benefits: { type: [String], default: [] },
+      deductionsBreakdown: { type: String, default: "" },
+      cityVariationNote: { type: String, default: "" },
     },
 
     // Career Growth & Promotion Ladder
@@ -201,7 +201,7 @@ const governmentJobSchema = new mongoose.Schema(
       {
         levelOrder: { type: Number, required: true },
         designation: { type: String, required: true },
-        typicalTimeYears: { type: String, default: "3-5 years" },
+        typicalTimeYears: { type: String, default: "" },
         payLevel: { type: String, default: "" },
       },
     ],
@@ -209,27 +209,40 @@ const governmentJobSchema = new mongoose.Schema(
     // Education Stages relevance for discovery
     educationStages: {
       type: [String],
-      default: ["Undergraduate", "Postgraduate"], // "Class 6-8", "Class 9-10", "Class 11-12", "Diploma", "Undergraduate", "Postgraduate", "PhD"
+      default: [],
       set: normalizeEducationStages,
       index: true,
     },
 
     // Verification & Official Transparency
     verification: {
-      sourceName: { type: String, required: true, default: "Official Gazette Notification" },
-      sourceUrl: { type: String, required: true },
+      sourceName: { type: String, default: "" },
+      sourceUrl: { type: String, default: "" },
       status: {
         type: String,
         enum: ["VERIFIED OFFICIAL", "AWAITING VERIFICATION", "OUTDATED", "ARCHIVED"],
-        default: "VERIFIED OFFICIAL",
+        default: "AWAITING VERIFICATION",
       },
-      lastVerifiedDate: { type: Date, default: Date.now },
-      recruitmentYear: { type: String, default: "2026" },
-      verifiedByAdmin: { type: String, default: "Preyeahh Career Intelligence Cell" },
+      lastVerifiedDate: { type: Date, default: null },
+      recruitmentYear: { type: String, default: "" },
+      verifiedByAdmin: { type: String, default: "" },
     },
 
-    isActive: { type: Boolean, default: true },
-    popularityScore: { type: Number, default: 85 },
+    cmsStatus: {
+      type: String,
+      enum: ["DRAFT", "PENDING_REVIEW", "REJECTED", "PUBLISHED"],
+      default: "DRAFT",
+      index: true,
+    },
+    cmsSources: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    cmsCreatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null, index: true },
+    cmsUpdatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    cmsSubmittedAt: { type: Date, default: null },
+    cmsReviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    cmsReviewedAt: { type: Date, default: null },
+    cmsReviewNotes: { type: String, default: "", maxlength: 3000 },
+    isActive: { type: Boolean, default: false },
+    popularityScore: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
@@ -248,11 +261,11 @@ const governmentNotificationSchema = new mongoose.Schema(
     category: { type: String, required: true, index: true },
     conductingBody: { type: String, required: true },
     notificationNumber: { type: String, default: "" },
-    recruitmentYear: { type: String, default: "2026" },
+    recruitmentYear: { type: String, default: "" },
     totalVacancies: { type: Number, default: null },
     officialNotificationPdfUrl: { type: String, default: "" },
     applyOnlineUrl: { type: String, default: "" },
-    officialWebsiteUrl: { type: String, required: true },
+    officialWebsiteUrl: { type: String, default: "" },
 
     importantDates: {
       notificationDate: { type: Date, default: null },
@@ -273,25 +286,38 @@ const governmentNotificationSchema = new mongoose.Schema(
         "RESULTS_DECLARED",
         "ARCHIVED",
       ],
-      default: "APPLICATIONS_OPEN",
+      default: undefined,
       index: true,
     },
 
     eligibilitySummary: { type: String, required: true },
     ageLimitSummary: { type: String, required: true },
-    applicationFee: { type: String, default: "₹100 (Exempt for SC/ST/PwD/Women candidates)" },
+    applicationFee: { type: String, default: "" },
 
     verification: {
-      sourceName: { type: String, default: "Official Employment News / Portal" },
-      sourceUrl: { type: String, required: true },
+      sourceName: { type: String, default: "" },
+      sourceUrl: { type: String, default: "" },
       status: {
         type: String,
         enum: ["VERIFIED OFFICIAL", "AWAITING VERIFICATION", "OUTDATED", "ARCHIVED"],
-        default: "VERIFIED OFFICIAL",
+        default: "AWAITING VERIFICATION",
       },
-      lastVerifiedDate: { type: Date, default: Date.now },
+      lastVerifiedDate: { type: Date, default: null },
     },
-    isActive: { type: Boolean, default: true },
+    cmsStatus: {
+      type: String,
+      enum: ["DRAFT", "PENDING_REVIEW", "REJECTED", "PUBLISHED"],
+      default: "DRAFT",
+      index: true,
+    },
+    cmsSources: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    cmsCreatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null, index: true },
+    cmsUpdatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    cmsSubmittedAt: { type: Date, default: null },
+    cmsReviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    cmsReviewedAt: { type: Date, default: null },
+    cmsReviewNotes: { type: String, default: "", maxlength: 3000 },
+    isActive: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

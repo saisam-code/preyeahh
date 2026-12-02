@@ -12,6 +12,9 @@ import GuideLayout from "./layouts/GuideLayout.jsx";
 import ParentLayout from "./layouts/ParentLayout.jsx";
 import InstitutionLayout from "./layouts/InstitutionLayout.jsx";
 import RoleLayout from "./layouts/RoleLayout.jsx";
+import { publicCareerWheelRoutes } from "./routes/publicCareerRoutes.jsx";
+import { studentDiscoveryRoutes } from "./routes/studentDiscoveryRoutes.jsx";
+import { guideRouteElements } from "./routes/guideRouteElements.js";
 
 // Guards
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -31,11 +34,13 @@ const RoadmapView = lazy(() => import("./pages/RoadmapView.jsx"));
 const Quiz = lazy(() => import("./pages/Quiz.jsx"));
 const Profile = lazy(() => import("./pages/Profile.jsx"));
 const Chat = lazy(() => import("./pages/Chat.jsx"));
-const GuidePanel = lazy(() => import("./pages/GuidePanel.jsx"));
 const ParentPortal = lazy(() => import("./pages/ParentPortal.jsx"));
 const InstitutionPortal = lazy(() => import("./pages/InstitutionPortal.jsx"));
 const Admin = lazy(() => import("./pages/Admin.jsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
+const ExperienceSettings = lazy(() => import("./pages/ExperienceSettings.jsx"));
+const VerifiedCatalog = lazy(() => import("./pages/VerifiedCatalog.jsx"));
+const AdminCatalog = lazy(() => import("./pages/AdminCatalog.jsx"));
 
 function LegacyStudentRedirect({ to, children }) {
   const { user } = useAuth();
@@ -88,7 +93,7 @@ export default function App() {
     const storedOverride = localStorage.getItem("pp_stage_override") || "auto";
     const educationStage = user?.preferences?.educationStage || location.state?.onboardingData?.educationStage;
     const isAdmin = location.pathname === "/admin";
-    const roleRoute = /^\/(dashboard|explore|explore-careers|discovery|government-careers|study|planner|roadmaps|roadmap|quiz|profile|resources|roles|beyond|chat|guide-panel|parent-portal|institution-portal)(\/|$)/.test(location.pathname);
+    const roleRoute = /^\/(dashboard|explore|explore-careers|discovery|government-careers|study|planner|roadmaps|roadmap|quiz|profile|resources|roles|beyond|chat|guide|guide-panel|parent-portal|institution-portal)(\/|$)/.test(location.pathname);
     const stage = storedOverride !== "auto"
       ? storedOverride
       : educationStage
@@ -120,9 +125,9 @@ export default function App() {
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
-        <Route path="/explore-careers" element={<Navigate to="/explore?tab=domains" replace />} />
-        <Route path="/government-careers" element={<Navigate to="/explore?tab=exams" replace />} />
-        <Route path="/discovery/government" element={<Navigate to="/explore?tab=exams" replace />} />
+        {publicCareerWheelRoutes}
+        <Route path="/catalog" element={<VerifiedCatalog />} />
+        <Route path="/government-careers" element={<VerifiedCatalog initialType="GovernmentJob" />} />
       </Route>
 
       {/* ── EXPERIENCE B: AUTHENTICATION EXPERIENCE ── */}
@@ -149,7 +154,8 @@ export default function App() {
       <Route element={<ProtectedRoute allowedRoles={["student"]} redirectTo="/login" />}>
         <Route element={<StudentLayout />}>
           <Route path="/explore" element={<Explore />} />
-          <Route path="/discovery" element={<Navigate to="/explore" replace />} />
+          {studentDiscoveryRoutes}
+          <Route path="/discovery/exams" element={<VerifiedCatalog initialType="EXAM" />} />
           <Route path="/study" element={<StudyLayout />}>
             <Route index element={<Navigate to="planner" replace />} />
             <Route path="planner" element={<PersonalCareerPlanner />} />
@@ -164,6 +170,7 @@ export default function App() {
           <Route path="/roadmap/:id" element={<LegacyRoadmapRedirect />} />
           <Route path="/quiz" element={<Navigate to="/study/quiz" replace />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/experience-settings" element={<ExperienceSettings />} />
           <Route path="/dashboard" element={<Dashboard />} />
         </Route>
       </Route>
@@ -171,7 +178,7 @@ export default function App() {
       {/* ── GUIDE-ONLY AUTHENTICATED APPLICATION ── */}
       <Route element={<ProtectedRoute allowedRoles={["guide"]} redirectTo="/login" />}>
         <Route element={<GuideLayout />}>
-          <Route path="/guide-panel" element={<GuidePanel />} />
+          {guideRouteElements}
         </Route>
       </Route>
 
@@ -191,6 +198,7 @@ export default function App() {
 
       {/* ── PRIVATE PROTECTED SYSTEM ROLE: ADMIN ── */}
       <Route path="/admin" element={<Admin />} />
+      <Route path="/admin/catalog" element={<AdminCatalog />} />
 
       {/* ── CATCH-ALL REDIRECT ── */}
       <Route path="*" element={<Navigate to="/" replace />} />

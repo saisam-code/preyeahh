@@ -11,6 +11,12 @@ import { resolveCareerDomain } from "../utils/resolveCareerDomain.js";
 import { Institution } from "../models/Institution.js";
 import mongoose from "mongoose";
 import { applyTrustedVerification, sanitizeContributorReality } from "../utils/verificationSecurity.js";
+import { getGuideRoleQuery, requireGuideRole } from "../utils/guideScope.js";
+import {
+  isCatalogResourcesSource,
+  findPublishedRoles,
+  ResourcesDatabaseUnavailableError,
+} from "../repositories/catalogRepository.js";
 
 async function findBranchForDomain(branchName, domainRecord) {
   if (!domainRecord) return null;
@@ -49,12 +55,39 @@ export const getRoles = asyncHandler(async (req, res) => {
   const page = req.query.page || 1;
   const limit = req.query.limit || 20;
 
+  if (isCatalogResourcesSource() && req.user?.role !== "guide") {
+    const filter = {};
+    if (domainId) filter.domainId = domainId;
+    if (subdomainId) filter.subdomainId = subdomainId;
+    if (branch) filter.branchTags = branch.toUpperCase();
+    if (type) filter.category = type;
+    if (search) filter.$text = { $search: search.trim().slice(0, 100) };
+    try {
+      const result = await findPublishedRoles(filter, { page, limit });
+      return res.status(200).json(
+        new ApiResponse(200, result.data, "Roles fetched", {
+          page: result.page,
+          limit: result.limit,
+          total: result.total,
+          totalPages: Math.max(Math.ceil(result.total / result.limit), 1),
+        })
+      );
+    } catch (error) {
+      if (error instanceof ResourcesDatabaseUnavailableError) {
+        if ((process.env.CATALOG_SOURCE || "user").toLowerCase() === "dual-read") {
+          // Continue to the existing User DB role read below.
+        } else {
+        throw ApiError.serviceUnavailable(error.message);
+        }
+      }
+      throw error;
+    }
+  }
+
   const filter = {};
   filter.institution = null;
   if (req.user?.role === "guide") {
-    if (!req.user.doc.domainId) throw ApiError.forbidden("Ask an administrator to assign your career domain");
-    filter.domainId = req.user.doc.domainId;
-    filter.branch = req.user.branch;
+    Object.assign(filter, getGuideRoleQuery(req.user.doc));
   } else if (domainId) {
     filter.domainId = domainId;
   }
@@ -108,30 +141,22 @@ export const getManagedRoles = asyncHandler(async (req, res) => {
 export const getRoleById = asyncHandler(async (req, res) => {
   const role = await Role.findById(req.params.id);
   if (!role) throw ApiError.notFound("Role not found");
-  if (req.user?.role === "guide" && (
-    !req.user.doc.domainId
-    || String(role.domainId || "") !== String(req.user.doc.domainId)
-    || role.branch !== req.user.branch
-  )) {
-    throw ApiError.forbidden("You can only view roles in your assigned career domain and branch");
-  }
+  if (req.user?.role === "guide") requireGuideRole(req.user.doc, role);
   res.status(200).json(new ApiResponse(200, role, "Role fetched"));
 });
 
 /**
- * POST /api/roles — admin (any branch) or approved guide (own branch only).
- * Mirrors guide.html's gOpenRoleModal, which hardcodes
- * role.branch = _guide.branch and never lets the guide type a different one.
+ * POST /api/roles — catalog roles are created by admins and institutions.
  */
 export const createRole = asyncHandler(async (req, res) => {
+  if (req.user.role === "guide") {
+    throw ApiError.forbidden("Guides can edit assigned roles but cannot create role catalog entries");
+  }
   const { title, type, description, guidance, reality, experiments, verification, domain, domainId } = req.body;
   let branch = req.body.branch;
   let institution = null;
 
-  if (req.user.role === "guide") {
-    branch = req.user.branch; // guide cannot choose — forced to their own branch
-    if (!req.user.doc.domainId) throw ApiError.forbidden("Ask an administrator to assign your career domain");
-  } else if (req.user.role === "institution") {
+  if (req.user.role === "institution") {
     institution = req.user.id;
   } else if (req.body.institutionId) {
     institution = req.body.institutionId;
@@ -142,9 +167,6 @@ export const createRole = asyncHandler(async (req, res) => {
 
   const requestedDomain = domain || "Technology & Engineering";
   const domainRecord = await resolveCareerDomain(CareerDomain, { domainId, domain: requestedDomain });
-  if (req.user.role === "guide" && String(domainRecord?._id || "") !== String(req.user.doc.domainId)) {
-    throw ApiError.forbidden("You can only create roles in your assigned career domain");
-  }
   await findBranchForDomain(branch, domainRecord);
   const subdomainRecord = await resolveRoleSubdomain(req.body.subdomainId, branch, domainRecord);
   const roleReality = req.user.role === "admin"
@@ -177,22 +199,15 @@ export const createRole = asyncHandler(async (req, res) => {
 });
 
 /**
- * PUT /api/roles/:id — admin can edit any role.
- * Guides can only edit roles already in their own branch, and cannot
- * move a role to a different branch (matches gDoSaveRole's readonly
- * branch display field in guide.html).
+ * PUT /api/roles/:id — guides may edit content only on explicitly assigned roles.
  */
 export const updateRole = asyncHandler(async (req, res) => {
   const role = await Role.findById(req.params.id);
   if (!role) throw ApiError.notFound("Role not found");
 
   if (req.user.role === "guide") {
-    if (role.branch !== req.user.branch) {
-      throw ApiError.forbidden("You can only edit roles in your own branch");
-    }
-    if (!req.user.doc.domainId || String(role.domainId || "") !== String(req.user.doc.domainId)) {
-      throw ApiError.forbidden("You can only edit roles in your assigned career domain");
-    }
+    requireGuideRole(req.user.doc, role);
+    delete req.body.title;
     delete req.body.branch;
     delete req.body.domain;
     delete req.body.domainId;
@@ -291,12 +306,7 @@ export const deleteRole = asyncHandler(async (req, res) => {
   const role = await Role.findById(req.params.id);
   if (!role) throw ApiError.notFound("Role not found");
 
-  if (req.user.role === "guide" && role.branch !== req.user.branch) {
-    throw ApiError.forbidden("You can only delete roles in your own branch");
-  }
-  if (req.user.role === "guide" && (!req.user.doc.domainId || String(role.domainId || "") !== String(req.user.doc.domainId))) {
-    throw ApiError.forbidden("You can only delete roles in your assigned career domain");
-  }
+  if (req.user.role === "guide") throw ApiError.forbidden("Guides cannot delete role catalog entries");
   if (req.user.role === "institution" && String(role.institution || "") !== req.user.id) {
     throw ApiError.forbidden("You can only delete roles owned by your institution");
   }

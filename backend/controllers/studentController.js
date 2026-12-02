@@ -26,7 +26,7 @@ export const loginStudent = asyncHandler(async (req, res) => {
     throw ApiError.forbidden("Sign in with Google using this email to verify and link your account.");
   }
 
-  const accessToken = issueTokens(res, student, "student");
+  const accessToken = issueTokens(res, student, "student", { sessionOnly: req.body.sessionOnly === true });
   res.status(200).json(new ApiResponse(200, { accessToken, user: student.toSafeJSON() }, "Login successful"));
 });
 
@@ -48,7 +48,7 @@ export const refreshToken = asyncHandler(async (req, res) => {
     throw ApiError.unauthorized("Session expired, please log in again");
   }
 
-  const accessToken = issueTokens(res, student, "student");
+  const accessToken = issueTokens(res, student, "student", { sessionOnly: decoded.sessionOnly === true });
   res.status(200).json(new ApiResponse(200, { accessToken, user: student.toSafeJSON() }, "Token refreshed"));
 });
 
@@ -63,15 +63,17 @@ export const getMe = asyncHandler(async (req, res) => {
 
 export const getStudentGoals = asyncHandler(async (req, res) => {
   const goals = await StudentGoal.find({ student: req.user.id })
-    .select("goalTitle type status roleId origin previousGoalTitle changeReason createdAt updatedAt")
+    .select("goalTitle type status roleId careerTitleSnapshot origin previousGoalTitle changeReason createdAt updatedAt")
     .sort({ type: 1, updatedAt: -1 })
     .lean();
   res.status(200).json(new ApiResponse(200, goals, "Career goals fetched"));
 });
 
 export const changeStudentGoal = asyncHandler(async (req, res) => {
-  const { goalTitle, type = "EXPLORING", status = "ACTIVE", origin = "DISCOVERY", changeReason = "", previousGoalTitle = "" } = req.body;
-  const title = typeof goalTitle === "string" ? goalTitle.trim() : "";
+  const { roleId, goalTitle, type = "EXPLORING", status = "ACTIVE", origin = "DISCOVERY", changeReason = "", previousGoalTitle = "" } = req.body;
+  const role = roleId ? await Role.findById(roleId) : null;
+  if (roleId && !role) throw ApiError.notFound("Career role not found");
+  const title = typeof goalTitle === "string" ? goalTitle.trim() : role?.title || "";
   if (!title) throw ApiError.badRequest("Goal title is required");
   if (!["PRIMARY", "ALTERNATIVE", "EXPLORING", "INTEREST"].includes(type)) {
     throw ApiError.badRequest("Invalid career goal type");
@@ -83,8 +85,21 @@ export const changeStudentGoal = asyncHandler(async (req, res) => {
     throw ApiError.badRequest("Invalid career goal origin");
   }
 
-  const existing = await StudentGoal.findOne({ student: req.user.id, goalTitle: title });
+  const existingFilter = { student: req.user.id };
+  if (role) {
+    existingFilter.$or = [
+      { roleId: role._id },
+      { roleId: null, goalTitle: title },
+    ];
+  } else {
+    existingFilter.goalTitle = title;
+  }
+  const existing = await StudentGoal.findOne(existingFilter);
   if (existing) {
+    if (role) {
+      existing.roleId = role._id;
+      existing.careerTitleSnapshot = role.title;
+    }
     existing.type = type;
     existing.status = status;
     existing.origin = origin;
@@ -96,6 +111,8 @@ export const changeStudentGoal = asyncHandler(async (req, res) => {
 
   const created = await StudentGoal.create({
     student: req.user.id,
+    roleId: role?._id || null,
+    careerTitleSnapshot: role?.title || "",
     goalTitle: title,
     type,
     status,
@@ -186,7 +203,7 @@ export const completeGoogleOnboarding = asyncHandler(async (req, res) => {
 
   if (!student.googlePendingOnboarding) {
     // Already completed — issue normal tokens and return current profile
-    const accessToken = issueTokens(res, student, "student");
+    const accessToken = issueTokens(res, student, "student", { sessionOnly: req.user.sessionOnly === true });
     return res.status(200).json(new ApiResponse(200, { accessToken, user: student.toSafeJSON() }, "Onboarding already completed"));
   }
 
@@ -247,7 +264,7 @@ export const completeGoogleOnboarding = asyncHandler(async (req, res) => {
   await student.save({ validateBeforeSave: false });
 
   // Onboarding complete — now issue the normal application access/refresh tokens
-  const accessToken = issueTokens(res, student, "student");
+  const accessToken = issueTokens(res, student, "student", { sessionOnly: req.user.sessionOnly === true });
 
   res.status(200).json(new ApiResponse(200, { accessToken, user: student.toSafeJSON() }, "Onboarding completed"));
 });

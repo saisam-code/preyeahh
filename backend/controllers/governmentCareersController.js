@@ -14,7 +14,7 @@ import { normalizeEducationStage } from "../constants/educationStages.js";
  */
 export const getGovernmentJobs = asyncHandler(async (req, res) => {
   const { category, qualification, level, state, stage, search, minPay } = req.query;
-  const filter = { isActive: true };
+  const filter = { isActive: true, cmsStatus: "PUBLISHED", "verification.status": "VERIFIED OFFICIAL" };
 
   if (category && category !== "all") {
     filter.category = category;
@@ -59,7 +59,12 @@ export const getGovernmentJobs = asyncHandler(async (req, res) => {
 export const getGovernmentJobBySlug = asyncHandler(async (req, res) => {
   const { slug } = req.params;
 
-  const job = await GovernmentJob.findOne({ slug, isActive: true }).lean();
+  const job = await GovernmentJob.findOne({
+    slug,
+    isActive: true,
+    cmsStatus: "PUBLISHED",
+    "verification.status": "VERIFIED OFFICIAL",
+  }).lean();
   if (!job) {
     throw ApiError.notFound("Government job profile not found");
   }
@@ -68,6 +73,8 @@ export const getGovernmentJobBySlug = asyncHandler(async (req, res) => {
   const relatedNotifications = await GovernmentNotification.find({
     $or: [{ jobRole: job._id }, { category: job.category }, { conductingBody: job.examination.conductingBody }],
     isActive: true,
+    cmsStatus: "PUBLISHED",
+    "verification.status": "VERIFIED OFFICIAL",
   })
     .sort({ "importantDates.examDate": -1 })
     .limit(3)
@@ -85,7 +92,7 @@ export const getGovernmentJobBySlug = asyncHandler(async (req, res) => {
 export const getGovernmentExamsAndSyllabi = asyncHandler(async (req, res) => {
   const { conductingBody, category, search } = req.query;
 
-  const filter = { isActive: true };
+  const filter = { isActive: true, cmsStatus: "PUBLISHED", "verification.status": "VERIFIED OFFICIAL" };
   if (conductingBody && conductingBody !== "all") {
     filter["examination.conductingBody"] = conductingBody;
   }
@@ -112,7 +119,7 @@ export const getGovernmentExamsAndSyllabi = asyncHandler(async (req, res) => {
 export const getGovernmentNotifications = asyncHandler(async (req, res) => {
   const { status, category, search } = req.query;
 
-  const filter = { isActive: true };
+  const filter = { isActive: true, cmsStatus: "PUBLISHED", "verification.status": "VERIFIED OFFICIAL" };
   if (status && status !== "all") {
     filter.status = status;
   }
@@ -142,7 +149,12 @@ export const compareGovernmentJobs = asyncHandler(async (req, res) => {
     throw ApiError.badRequest("Please select between 2 and 5 government career paths to compare");
   }
 
-  const jobs = await GovernmentJob.find({ slug: { $in: slugs }, isActive: true }).lean();
+  const jobs = await GovernmentJob.find({
+    slug: { $in: slugs },
+    isActive: true,
+    cmsStatus: "PUBLISHED",
+    "verification.status": "VERIFIED OFFICIAL",
+  }).lean();
   if (jobs.length < 2) {
     throw ApiError.badRequest("At least 2 valid government roles must be selected");
   }
@@ -176,7 +188,12 @@ export const addGovernmentExamToPlanner = asyncHandler(async (req, res) => {
 
   if (!jobSlug) throw ApiError.badRequest("Government job slug is required");
 
-  const job = await GovernmentJob.findOne({ slug: jobSlug, isActive: true });
+  const job = await GovernmentJob.findOne({
+    slug: jobSlug,
+    isActive: true,
+    cmsStatus: "PUBLISHED",
+    "verification.status": "VERIFIED OFFICIAL",
+  });
   if (!job) throw ApiError.notFound("Government job role not found");
 
   let plan = await PersonalCareerPlan.findOne({ student: studentId });

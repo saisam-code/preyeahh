@@ -35,6 +35,8 @@ const parentLinkSchema = new mongoose.Schema(
       viewAttendance: { type: Boolean, default: true },
       viewPerformance: { type: Boolean, default: true },
       canMessageCounselor: { type: Boolean, default: true },
+      viewGoals: { type: Boolean, default: false },
+      viewTimeline: { type: Boolean, default: false },
     },
     // Consent grant required for minors (< 18) under DPDP Act
     // TODO: Review DPDP Act parental-consent verification mechanisms with legal counsel

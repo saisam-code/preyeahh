@@ -11,6 +11,9 @@ const paginate = (page, limit, total) => ({
   pages: Math.ceil(total / limit),
 });
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const categoryValue = (value) => typeof value === "string" ? value.trim().slice(0, 120) : "";
+
 export const getExploreDomains = asyncHandler(async (req, res) => {
   const CareerDomain = mongoose.model("CareerDomain");
   const Role = mongoose.model("Role");
@@ -58,21 +61,27 @@ const buildObjectIdFilter = (query) => {
   return filter;
 };
 
+export const buildExploreRoleFilter = (query) => {
+  const filter = buildObjectIdFilter(query);
+  delete filter.roleId;
+  if (mongoose.isValidObjectId(query.role)) {
+    filter._id = new mongoose.Types.ObjectId(query.role);
+  }
+  const category = categoryValue(query.category);
+  if (category) filter.category = category;
+  return filter;
+};
+
 export const getExploreRoles = asyncHandler(async (req, res) => {
   const Role = mongoose.model("Role");
   const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
   const limit = limitFor(req.query.limit);
-  const filter = buildObjectIdFilter(req.query);
-  if (req.query.q) filter.title = { $regex: req.query.q.trim().slice(0, 100), $options: "i" };
+  const filter = buildExploreRoleFilter(req.query);
+  if (req.query.q) filter.title = { $regex: escapeRegex(req.query.q.trim().slice(0, 100)), $options: "i" };
   if (req.query.stage) filter.educationStages = req.query.stage;
-  if (req.query.branch) {
-    const Branch = mongoose.model("Branch");
-    const branch = await Branch.findOne({ name: req.query.branch.trim().toUpperCase() }).select("_id").lean();
-    if (branch) filter.branchIds = branch._id;
-  }
   const [rows, total] = await Promise.all([
     Role.find(filter)
-      .select("title slug description educationStages verification reality subdomainId domainId branchIds")
+      .select("title slug description category educationStages verification reality subdomainId domainId")
       .populate("subdomainId", "name slug")
       .populate("domainId", "name slug")
       .sort({ title: 1 })
@@ -95,6 +104,7 @@ export const getExploreResources = asyncHandler(async (req, res) => {
   if (mongoose.isValidObjectId(req.query.role)) filter.roleIds = new mongoose.Types.ObjectId(req.query.role);
   if (req.query.difficulty) filter.difficulty = req.query.difficulty;
   if (req.query.q) filter.$text = { $search: req.query.q.trim().slice(0, 100) };
+  if (req.query.stage) filter.educationStages = req.query.stage;
   const [rows, total] = await Promise.all([
     Resource.find(filter).select("title description type url provider difficulty educationStages").sort(req.query.q ? { score: { $meta: "textScore" } } : { title: 1 }).skip((page - 1) * limit).limit(limit).lean(),
     Resource.countDocuments(filter),
@@ -103,17 +113,29 @@ export const getExploreResources = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, { data: rows, pagination: paginate(page, limit, total) }, "Explore resources fetched"));
 });
 
+export const buildExploreOpportunityFilter = (query) => {
+  const filter = { isActive: true };
+  if (query.kind === "EXAM" || query.kind === "OPPORTUNITY") filter.kind = query.kind;
+  if (mongoose.isValidObjectId(query.domain)) filter.domainIds = new mongoose.Types.ObjectId(query.domain);
+  if (mongoose.isValidObjectId(query.subdomain)) filter.subdomainIds = new mongoose.Types.ObjectId(query.subdomain);
+  if (mongoose.isValidObjectId(query.role)) filter.roleIds = new mongoose.Types.ObjectId(query.role);
+  const category = categoryValue(query.category);
+  if (category) filter.category = category;
+  if (query.q) {
+    const search = { $regex: escapeRegex(query.q.trim().slice(0, 100)), $options: "i" };
+    filter.$or = [{ title: search }, { category: search }, { organizer: search }, { description: search }];
+  }
+  if (query.stage) filter.educationLevels = query.stage;
+  return filter;
+};
+
 export const getExploreOpportunities = asyncHandler(async (req, res) => {
   const Opportunity = mongoose.model("Opportunity");
   const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
   const limit = limitFor(req.query.limit);
-  const filter = { isActive: true };
-  if (req.query.kind === "EXAM" || req.query.kind === "OPPORTUNITY") filter.kind = req.query.kind;
-  if (mongoose.isValidObjectId(req.query.domain)) filter.domainIds = new mongoose.Types.ObjectId(req.query.domain);
-  if (mongoose.isValidObjectId(req.query.subdomain)) filter.subdomainIds = new mongoose.Types.ObjectId(req.query.subdomain);
-  if (mongoose.isValidObjectId(req.query.role)) filter.roleIds = new mongoose.Types.ObjectId(req.query.role);
+  const filter = buildExploreOpportunityFilter(req.query);
   const [rows, total] = await Promise.all([
-    Opportunity.find(filter).select("kind title category organizer mode applyUrl startDate deadline educationLevels eligibility cost").sort({ deadline: 1, title: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Opportunity.find(filter).select("kind title category organizer mode applyUrl sourceName sourceUrl verificationStatus startDate deadline educationLevels eligibility cost").sort({ deadline: 1, title: 1 }).skip((page - 1) * limit).limit(limit).lean(),
     Opportunity.countDocuments(filter),
   ]);
   res.set("Cache-Control", "public, max-age=30");
@@ -125,8 +147,17 @@ export const getExploreGovernmentJobs = asyncHandler(async (req, res) => {
   const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
   const limit = limitFor(req.query.limit);
   const filter = { isActive: { $ne: false } };
+  if (mongoose.isValidObjectId(req.query.domain)) filter.domainId = new mongoose.Types.ObjectId(req.query.domain);
+  if (mongoose.isValidObjectId(req.query.subdomain)) filter.subdomainId = new mongoose.Types.ObjectId(req.query.subdomain);
+  if (req.query.q) {
+    const search = { $regex: escapeRegex(req.query.q.trim().slice(0, 100)), $options: "i" };
+    filter.$or = [{ title: search }, { department: search }, { overview: search }];
+  }
+  if (req.query.stage) filter.educationStages = req.query.stage;
+  const category = categoryValue(req.query.category);
+  if (category) filter.category = category;
   const [rows, total] = await Promise.all([
-    GovernmentJob.find(filter).select("title slug category subCategory level stateName department overview").sort({ title: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+    GovernmentJob.find(filter).select("title slug category subCategory level stateName department overview educationStages verification").sort({ title: 1 }).skip((page - 1) * limit).limit(limit).lean(),
     GovernmentJob.countDocuments(filter),
   ]);
   res.set("Cache-Control", "public, max-age=30");

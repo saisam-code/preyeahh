@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { fetchGuides, setGuideStatus, assignGuideRoles, assignGuideDomain, deleteGuide } from "../../services/guideService.js";
-import { fetchRoles } from "../../services/rolesService.js";
+import { fetchManagedRoles } from "../../services/rolesService.js";
 import { fetchCareerDomains } from "../../services/careerDomainService.js";
 
 export default function AdminGuides() {
@@ -51,16 +51,19 @@ export default function AdminGuides() {
   };
 
   const openAssign = async (guide) => {
-    const res = await fetchRoles({ branch: guide.branch, limit: 100 });
-    setBranchRoles(res.data);
-    setChecked(new Set(guide.roleNames || []));
+    const res = await fetchManagedRoles();
+    const availableRoles = guide.guideType === "INSTITUTION"
+      ? res.data.filter((role) => String(role.institution || "") === String(guide.institutionId || ""))
+      : res.data.filter((role) => !role.institution);
+    setBranchRoles(availableRoles);
+    setChecked(new Set((guide.roleIds || []).map(String)));
     setAssignModal(guide);
   };
 
-  const toggleRole = (title) => {
+  const toggleRole = (roleId) => {
     setChecked((prev) => {
       const next = new Set(prev);
-      next.has(title) ? next.delete(title) : next.add(title);
+      next.has(roleId) ? next.delete(roleId) : next.add(roleId);
       return next;
     });
   };
@@ -151,15 +154,15 @@ export default function AdminGuides() {
           <div className="modal-header">
             <div>
               <h2>Assign Roles</h2>
-              <p className="modal-sub">Select roles for this {assignModal?.branch} guide.</p>
+              <p className="modal-sub">Select the role records this guide may manage. Branch is display metadata only.</p>
             </div>
             <button className="modal-close" onClick={() => setAssignModal(null)}>×</button>
           </div>
           <div style={{ maxHeight: 280, overflowY: "auto", padding: "0.25rem 0" }}>
             {branchRoles.length ? branchRoles.map((r) => (
               <label key={r._id} style={{ display: "flex", alignItems: "center", gap: "0.6rem", padding: "0.45rem 0", fontSize: "var(--font-size-sm)", cursor: "pointer" }}>
-                <input type="checkbox" checked={checked.has(r.title)} onChange={() => toggleRole(r.title)} style={{ width: 16, height: 16, accentColor: "var(--primary)" }} />
-                {r.title}
+                <input type="checkbox" checked={checked.has(String(r._id))} onChange={() => toggleRole(String(r._id))} style={{ width: 16, height: 16, accentColor: "var(--primary)" }} />
+                {r.title} <span className="label-hint">({r.branch || "No branch tag"})</span>
               </label>
             )) : <p style={{ color: "var(--muted)", fontSize: "var(--font-size-sm)" }}>No roles in this branch yet.</p>}
           </div>

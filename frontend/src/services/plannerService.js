@@ -8,4 +8,5 @@ export const deletePlannerTask = (taskId) => api.delete(`/planner/tasks/${taskId
 export const generateAdaptiveSchedule = (payload) => api.post("/planner/generate-schedule", payload).then((r) => r.data.data);
 export const addCareerGoal = (payload) => api.post("/planner/goals", payload).then((r) => r.data.data);
 export const addExamDeadline = (payload) => api.post("/planner/deadlines", payload).then((r) => r.data.data);
+export const addPlannerMilestone = (payload) => api.post("/planner/milestones", payload).then((r) => r.data.data);
 export const submitPlannerReview = (payload) => api.post("/planner/reviews", payload).then((r) => r.data.data);

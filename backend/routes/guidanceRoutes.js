@@ -6,7 +6,7 @@ import {
   updateGuidance,
   deleteGuidance,
 } from "../controllers/guidanceController.js";
-import { protect, authorize } from "../middleware/auth.js";
+import { protect, authorize, optionalAuth } from "../middleware/auth.js";
 import validate from "../middleware/validate.js";
 import {
   createGuidanceRules,
@@ -18,8 +18,8 @@ import {
 
 const router = express.Router();
 
-router.get("/", listQueryRules, validate, getGuidance);
-router.get("/for-role/:roleId", roleIdParamRule, validate, getGuidanceForRole);
+router.get("/", optionalAuth, listQueryRules, validate, getGuidance);
+router.get("/for-role/:roleId", optionalAuth, roleIdParamRule, validate, getGuidanceForRole);
 
 router.post("/", protect, authorize("admin", "guide"), createGuidanceRules, validate, createGuidance);
 router.put("/:id", protect, authorize("admin", "guide"), updateGuidanceRules, validate, updateGuidance);

@@ -41,6 +41,7 @@ import {
   changeGoalRules,
 } from "../validators/studentValidator.js";
 import { listBranchesRules } from "../validators/branchValidator.js";
+import { requireCsrf } from "../middleware/csrf.js";
 import {
   roleMentorsRules,
   startConversationRules,
@@ -56,8 +57,8 @@ const refreshLimiter = rateLimit({
 });
 
 router.post("/login", authLimiter, loginRules, validate, loginStudent);
-router.post("/refresh", refreshLimiter, refreshToken);
-router.post("/logout", logoutStudent);
+router.post("/refresh", refreshLimiter, requireCsrf, refreshToken);
+router.post("/logout", requireCsrf, logoutStudent);
 router.get("/google-onboarding/branches", authLimiter, protectGoogleOnboarding, listBranchesRules, validate, getBranches);
 
 router.get("/me", protect, authorize("student"), getMe);

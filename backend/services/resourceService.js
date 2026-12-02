@@ -11,6 +11,7 @@ export async function searchResources({
   branch,
   type,
   role,
+  roleIds,
   domain,
   page = 1,
   limit = 12,
@@ -20,7 +21,13 @@ export async function searchResources({
   if (query) filter.$text = { $search: query };
   if (difficulty && difficulty !== "all") filter.difficulty = { $in: [difficulty, "all"] };
   if (type) filter.type = type;
-  if (mongoose.isValidObjectId(role)) filter.roleIds = role;
+  if (Array.isArray(roleIds)) {
+    filter.roleIds = mongoose.isValidObjectId(role) && roleIds.includes(String(role))
+      ? role
+      : { $in: roleIds };
+  } else if (mongoose.isValidObjectId(role)) {
+    filter.roleIds = role;
+  }
   if (mongoose.isValidObjectId(domain)) filter.domainIds = domain;
 
   const find = Resource.find(filter);

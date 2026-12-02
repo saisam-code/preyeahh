@@ -479,10 +479,10 @@ export default function Register() {
                 {/* Guide Department Selector */}
                 {role === "guide" && (
                   <div className="form-group">
-                    <label htmlFor="reg-branch">Institution department / branch</label>
+                    <label htmlFor="reg-branch">Department / branch (optional display label)</label>
                     <select
                       id="reg-branch"
-                      {...register("branch", { required: "Department or branch is required for guides" })}
+                      {...register("branch")}
                     >
                       <option value="">Select a department / branch</option>
                       {BRANCH_OPTIONS.map((b) => (

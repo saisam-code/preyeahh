@@ -20,15 +20,36 @@ export const calculateFinancialRoi = asyncHandler(async (req, res) => {
   const estimatedSavingsPerYear = annualSalary * savingsRate;
 
   const estPaybackMonths = estimatedSavingsPerYear > 0 ? Math.ceil((totalEstCost / estimatedSavingsPerYear) * 12) : null;
+  const scenarios = [
+    { name: "low_savings", savingsRatePercent: 5, kind: "ASSUMED" },
+    { name: "current_scenario", savingsRatePercent: Math.round(savingsRate * 100), kind: "USER_ENTERED" },
+    { name: "high_savings", savingsRatePercent: 80, kind: "ASSUMED" },
+  ].map((scenario) => {
+    const annualSavings = annualSalary * (scenario.savingsRatePercent / 100);
+    return {
+      ...scenario,
+      estimatedAnnualSavings: annualSavings,
+      estimatedPaybackMonths: annualSavings > 0 ? Math.ceil((totalEstCost / annualSavings) * 12) : null,
+    };
+  });
 
   res.status(200).json(
     new ApiResponse(200, {
-      totalEstimatedInvestment: totalEstCost,
-      annualStartingIncomeEstimate: annualSalary || null,
-      savingsRateUsed: `${Math.round(savingsRate * 100)}%`,
-      estimatedAnnualSavingsRate: estimatedSavingsPerYear,
-      estimatedPaybackMonths: estPaybackMonths,
-      disclaimer: "Figures are realistic approximations based on user inputs and industry averages. Preyeahh never guarantees specific placement or starting remuneration. Savings rate is user-adjustable (default 30%).",
+      figures: {
+        educationCostMin: { value: Number(educationCostMin) || null, kind: "USER_ENTERED" },
+        educationCostMax: { value: Number(educationCostMax) || null, kind: "USER_ENTERED" },
+        startingSalary: { value: annualSalary || null, kind: annualSalary ? "USER_ENTERED" : "ASSUMED" },
+        totalEstimatedInvestment: { value: totalEstCost || null, kind: "ESTIMATE" },
+        estimatedAnnualSavings: { value: estimatedSavingsPerYear || null, kind: "ESTIMATE" },
+        estimatedPaybackMonths: { value: estPaybackMonths, kind: "ESTIMATE" },
+      },
+      scenarios,
+      assumptions: {
+        savingsRatePercent: Math.round(savingsRate * 100),
+        timeToPaybackYears: Number(timeToPaybackYears) || 3,
+        currency: "INR",
+      },
+      disclaimer: "Figures are estimates based on user-entered inputs and assumptions. PREYEAHH never guarantees placement, income, admission, scholarship, or repayment.",
     }, "Financial ROI calculated")
   );
 });
@@ -104,7 +125,16 @@ export const submitReport = asyncHandler(async (req, res) => {
   const targetExists = await Student.exists({ _id: reportedUserId }) || await Guide.exists({ _id: reportedUserId });
   if (!targetExists) throw ApiError.notFound("Reported user not found");
 
-  const ALLOWED_REASONS = ["spam", "harassment", "misinformation", "inappropriate_content", "other"];
+  const ALLOWED_REASONS = [
+    "inappropriate_behavior",
+    "misleading_advice",
+    "harassment",
+    "spam",
+    "fake_credentials",
+    "unsafe_communication",
+    "misinformation",
+    "other",
+  ];
   if (!ALLOWED_REASONS.includes(reason)) {
     throw ApiError.badRequest(`reason must be one of: ${ALLOWED_REASONS.join(", ")}`);
   }

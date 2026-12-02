@@ -421,6 +421,31 @@ export const addExamDeadline = asyncHandler(async (req, res) => {
 });
 
 /**
+ * POST /api/planner/milestones
+ */
+export const addMilestone = asyncHandler(async (req, res) => {
+  const { title, description, timeHorizon, targetDate } = req.body;
+  const trimmedTitle = typeof title === "string" ? title.trim() : "";
+  if (!trimmedTitle) throw ApiError.badRequest("Milestone title is required");
+  if (trimmedTitle.length > 180) throw ApiError.badRequest("Milestone title must be 180 characters or fewer");
+
+  const horizons = new Set(["Next Milestone", "3 Months", "6 Months", "1 Year", "3 Years", "Long-term Target"]);
+  if (timeHorizon && !horizons.has(timeHorizon)) throw ApiError.badRequest("Invalid milestone time horizon");
+  if (targetDate && !isValidDateString(targetDate)) throw ApiError.badRequest("targetDate must be a valid YYYY-MM-DD date");
+
+  const plan = await findOrCreatePlan(req.user.id);
+  plan.milestones.push({
+    title: trimmedTitle,
+    description: String(description || "").slice(0, 1000),
+    timeHorizon: timeHorizon || "Next Milestone",
+    targetDate: targetDate ? new Date(`${targetDate}T00:00:00.000Z`) : null,
+  });
+  await plan.save();
+
+  res.status(201).json(new ApiResponse(201, plan.milestones[plan.milestones.length - 1], "Milestone added"));
+});
+
+/**
  * POST /api/planner/reviews
  */
 export const submitReview = asyncHandler(async (req, res) => {

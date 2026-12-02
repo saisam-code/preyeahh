@@ -45,6 +45,36 @@ async function getCommittedRole(student, roleId) {
   return role;
 }
 
+function getRoleGuideAssignmentFilter(role) {
+  const assignments = [{ roleIds: role._id }];
+  if (role.domainId) {
+    assignments.push({
+      roleAssignmentsExplicit: { $ne: true },
+      $and: [{ $or: [{ roleIds: { $exists: false } }, { roleIds: { $size: 0 } }] }],
+      roleNames: { $regex: `^${String(role.title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+      domainId: role.domainId,
+    });
+  }
+  return { $or: assignments };
+}
+
+function getGuideInstitutionFilter(role, activeMembership) {
+  if (role.institution) {
+    if (String(activeMembership?.institution || "") !== String(role.institution)) {
+      return { guideType: "__NO_MATCHING_INSTITUTION__" };
+    }
+    return { guideType: "INSTITUTION", institutionId: role.institution };
+  }
+  return {
+    $or: [
+      { guideType: "PREYEAHH" },
+      ...(activeMembership?.institution
+        ? [{ guideType: "INSTITUTION", institutionId: activeMembership.institution }]
+        : []),
+    ],
+  };
+}
+
 export async function listRoleMentors(student, roleId) {
   const role = await getCommittedRole(student, roleId);
   const activeMembership = await InstitutionMembership.findOne({
@@ -53,21 +83,14 @@ export async function listRoleMentors(student, roleId) {
   }).select("institution").lean();
   const guideFilter = {
     status: "approved",
-    roleNames: { $exists: true },
-    $or: [
-      { guideType: "PREYEAHH" },
-      ...(activeMembership?.institution
-        ? [{ guideType: "INSTITUTION", institutionId: activeMembership.institution }]
-        : []),
-    ],
+    $and: [getRoleGuideAssignmentFilter(role), getGuideInstitutionFilter(role, activeMembership)],
   };
   const guides = await Guide.find(guideFilter)
-    .select("name branch roleNames bio guideType institutionId")
+    .select("name branch roleNames roleIds bio guideType institutionId")
     .sort({ name: 1 })
     .lean();
 
   return guides
-    .filter((guide) => guide.roleNames.some((name) => String(name).trim().toLowerCase() === role.title.toLowerCase()))
     .map((guide) => ({
       id: guide._id,
       name: guide.name,
@@ -116,15 +139,10 @@ export async function startConversation(student, { roleId, guideId }) {
   const guideFilter = {
     _id: guideId,
     status: "approved",
-    $or: [
-      { guideType: "PREYEAHH" },
-      ...(activeMembership?.institution
-        ? [{ guideType: "INSTITUTION", institutionId: activeMembership.institution }]
-        : []),
-    ],
+    $and: [getRoleGuideAssignmentFilter(role), getGuideInstitutionFilter(role, activeMembership)],
   };
-  const guide = await Guide.findOne(guideFilter).select("name roleNames guideType institutionId");
-  if (!guide || !guide.roleNames.some((name) => String(name).trim().toLowerCase() === role.title.toLowerCase())) {
+  const guide = await Guide.findOne(guideFilter).select("name roleNames roleIds guideType institutionId");
+  if (!guide) {
     throw ApiError.notFound("Approved guide for this role not found");
   }
 
@@ -135,7 +153,6 @@ export async function startConversation(student, { roleId, guideId }) {
         studentId: student.id,
         guideId: guide._id,
         roleId: role._id,
-        branch: role.branch,
       });
     } catch (error) {
       if (error.code !== 11000) throw error;

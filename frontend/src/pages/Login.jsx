@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useForm } from "react-hook-form";
 import { FaEye, FaEyeSlash } from "react-icons/fa6";
 import { useAuth } from "../context/AuthContext.jsx";
+import { setAuthSessionOnly } from "../services/sessionState.js";
+import GuideApplicationStatus from "../components/GuideApplicationStatus.jsx";
 import preyeahhLogo from "../assets/preyeahh-logo.png";
 import "./Login.css";
 
@@ -15,6 +17,7 @@ const GOOGLE_ERRORS = {
   email_not_verified: "Your Google email is not verified.",
   not_found: "Google could not create or link your account. Please try again.",
   guide_pending_approval: "Your guide application is awaiting admin approval.",
+  guide_rejected: "Your guide application was not approved.",
   state_mismatch: "Sign-in session expired. Please try again.",
   server_error: "Google sign-in failed. Please try again.",
 };
@@ -30,6 +33,8 @@ export default function Login() {
     return ["student", "parent", "guide", "institution"].includes(r) ? r : "student";
   });
   const [showPass, setShowPass] = useState(false);
+  const [sharedDevice, setSharedDevice] = useState(false);
+  const [guideApplicationStatus, setGuideApplicationStatus] = useState(null);
   const form = useForm({ defaultValues: { email: "", password: "" } });
 
   const next = location.state?.from?.pathname || params.get("next") || "";
@@ -52,12 +57,22 @@ export default function Login() {
   }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (googleError) form.setError("root", { message: GOOGLE_ERRORS[googleError] || "Google sign-in failed." });
+    if (role === "guide" && googleError === "guide_pending_approval") {
+      setGuideApplicationStatus("pending");
+    } else if (role === "guide" && googleError === "guide_rejected") {
+      setGuideApplicationStatus("rejected");
+    } else if (googleError) {
+      form.setError("root", { message: GOOGLE_ERRORS[googleError] || "Google sign-in failed." });
+    }
   }, [googleError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSubmit = async ({ email, password }) => {
     try {
-      const loggedIn = await login(role, { email: email.trim().toLowerCase(), password });
+      const loggedIn = await login(role, {
+        email: email.trim().toLowerCase(),
+        password,
+        sessionOnly: sharedDevice,
+      });
       if (next && next !== "/") {
         navigate(next, { replace: true });
       } else {
@@ -69,7 +84,14 @@ export default function Login() {
         navigate(dest, { replace: true });
       }
     } catch (err) {
-      form.setError("root", { message: err.response?.data?.message || "Invalid email or password." });
+      const message = err.response?.data?.message || "Invalid email or password.";
+      if (role === "guide" && /pending admin approval/i.test(message)) {
+        setGuideApplicationStatus("pending");
+      } else if (role === "guide" && /was not approved/i.test(message)) {
+        setGuideApplicationStatus("rejected");
+      } else {
+        form.setError("root", { message });
+      }
     }
   };
 
@@ -110,7 +132,9 @@ export default function Login() {
           ))}
         </div>
 
-        <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        {guideApplicationStatus ? (
+          <GuideApplicationStatus status={guideApplicationStatus} onBack={() => setGuideApplicationStatus(null)} />
+        ) : <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <div className="form-group">
             <label htmlFor="lp-email">Email</label>
             <input
@@ -150,22 +174,34 @@ export default function Login() {
             {errors.password && <small className="lp-err">{errors.password.message}</small>}
           </div>
 
+          <label style={{ display: "flex", alignItems: "flex-start", gap: "0.5rem", marginBottom: "1rem", fontSize: "var(--font-size-sm)" }}>
+            <input
+              type="checkbox"
+              checked={sharedDevice}
+              onChange={(event) => setSharedDevice(event.target.checked)}
+            />
+            <span>This is a shared device. Keep this session only until the browser closes.</span>
+          </label>
+
           {errors.root && <p className="ulm-err" style={{ display: "block" }}>{errors.root.message}</p>}
 
           <button className="btn btn-primary lp-full" type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Signing in..." : "Sign In to Workspace"}
           </button>
-        </form>
+        </form>}
 
         {/* Google OAuth is supported for student and guide */}
-        {(role === "student" || role === "guide") && (
+        {!guideApplicationStatus && (role === "student" || role === "guide") && (
           <>
             <div className="lp-or"><span>OR</span></div>
 
             <a
-              href={`${API_BASE}/auth/google?role=${role}`}
+              href={`${API_BASE}/auth/google?role=${role}&sessionOnly=${sharedDevice}`}
               className="btn btn-outline lp-full lp-google"
-              onClick={() => sessionStorage.removeItem(GOOGLE_SIGNUP_DRAFT_KEY)}
+              onClick={() => {
+                sessionStorage.removeItem(GOOGLE_SIGNUP_DRAFT_KEY);
+                setAuthSessionOnly(sharedDevice);
+              }}
             >
               <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="var(--google-red)" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />

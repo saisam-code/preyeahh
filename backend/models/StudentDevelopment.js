@@ -9,6 +9,8 @@ const studentExperimentSchema = new mongoose.Schema(
   {
     student: { type: mongoose.Schema.Types.ObjectId, ref: "Student", required: true, index: true },
     role: { type: mongoose.Schema.Types.ObjectId, ref: "Role", default: null },
+    careerRoleId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+    experimentId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     plannerTaskId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
     experimentTitle: { type: String, required: true },
     careerDomain: { type: String, default: "" },
@@ -37,6 +39,8 @@ const studentExperimentSchema = new mongoose.Schema(
 const studentProjectSchema = new mongoose.Schema(
   {
     student: { type: mongoose.Schema.Types.ObjectId, ref: "Student", required: true, index: true },
+    careerRoleIds: { type: [mongoose.Schema.Types.ObjectId], default: [], index: true },
+    skillIds: { type: [mongoose.Schema.Types.ObjectId], default: [], index: true },
     title: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
     careerRelevance: { type: String, default: "" },

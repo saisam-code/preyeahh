@@ -24,6 +24,7 @@ import toast from "react-hot-toast";
 import api from "../services/api.js";
 import { fetchGoogleOnboardingBranches } from "../services/branchService.js";
 import { fetchCareerDomains } from "../services/careerDomainService.js";
+import { setAuthSessionOnly } from "../services/sessionState.js";
 import preyeahhLogo from "../assets/preyeahh-logo.png";
 
 const GOOGLE_SIGNUP_DRAFT_KEY = "pp_google_signup_draft";
@@ -57,6 +58,7 @@ export default function GoogleOnboarding() {
     const token = params.get("token");
     const displayName = params.get("name") || "";
     const role = params.get("role") || "student";
+    const sessionOnly = params.get("sessionOnly") === "1";
 
     if (!token) {
       navigate("/login?google_error=no_token", { replace: true });
@@ -66,6 +68,8 @@ export default function GoogleOnboarding() {
       navigate("/login?google_error=role_not_supported", { replace: true });
       return;
     }
+
+    setAuthSessionOnly(sessionOnly);
 
     let draft = null;
     try {
@@ -113,7 +117,7 @@ export default function GoogleOnboarding() {
     e.preventDefault();
     setError("");
 
-    if (!selectedBranch) {
+    if (signupRole === "student" && !selectedBranch) {
       setError("Please select your branch.");
       return;
     }
@@ -137,7 +141,7 @@ export default function GoogleOnboarding() {
         ? "/guides/google-onboarding"
         : "/students/google-onboarding";
       const payload = signupRole === "guide"
-        ? { branch: selectedBranch, domainId: selectedDomainId, name: name.trim() || undefined, roleNames, bio: guideBio }
+        ? { branch: selectedBranch || undefined, domainId: selectedDomainId, name: name.trim() || undefined, roleNames, bio: guideBio }
         : { branch: selectedBranch, name: name.trim() || undefined, profile: signupDraft?.profile };
       const { data } = await api.post(endpoint, payload, {
         headers: { Authorization: `Bearer ${onboardingToken}` },
@@ -208,14 +212,13 @@ export default function GoogleOnboarding() {
 
           {/* Branch selection */}
           <div className="form-group">
-            <label>{signupRole === "guide" ? "Your Department / Branch" : "Your Engineering Branch"}</label>
+            <label>{signupRole === "guide" ? "Department / Branch (optional display label)" : "Your Engineering Branch"}</label>
             {signupRole === "guide" ? (
               <input
                 type="text"
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value.toUpperCase())}
                 placeholder="e.g. CSE"
-                required
                 maxLength={20}
               />
             ) : branches.length > 0 ? (
@@ -250,7 +253,7 @@ export default function GoogleOnboarding() {
                     <option key={domain._id} value={domain._id}>{domain.name}</option>
                   ))}
                 </select>
-                <small>Guide access is scoped to the chosen domain and selected branch.</small>
+                <small>Guide access is granted through explicitly assigned roles; branch is display metadata only.</small>
               </div>
               <div className="form-group">
                 <label>Guide Role(s), comma-separated</label>

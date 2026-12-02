@@ -56,6 +56,40 @@ npm run dev        # http://localhost:5173
 
 `backend/.env`:
 
+At minimum, configure:
+
+```env
+MONGO_URI=mongodb+srv://<user>:<password>@cluster0.mongodb.net/preyeah?retryWrites=true&w=majority
+USER_DB_NAME=preyeah
+RESOURCE_DB_NAME=preyeah_resources
+CATALOG_SOURCE=user
+JWT_SECRET=replace_with_a_long_random_string
+JWT_REFRESH_SECRET=replace_with_a_different_long_random_string
+CLIENT_URL=http://localhost:5173
+```
+
+`CATALOG_SOURCE=user` preserves the current legacy catalog reads.
+Use `CATALOG_SOURCE=dual-read` only during cutover testing and
+`CATALOG_SOURCE=resources` after the Resource DB migration and verification
+are complete. The Resources DB is not a write fallback.
+
+The application fails fast if `preyeah` (the User DB) is unavailable. It boots
+without the Resources DB, while catalog endpoints return a clear 503 response.
+
+Before catalog cutover, run:
+
+```bash
+cd backend
+npm run migrate:catalog-split -- --dry-run --report=reports/catalog-split.json
+npm run verify:catalog-references
+npm run migrate:career-goals -- --dry-run
+npm run migrate:planner-split -- --dry-run
+```
+
+Apply migrations only after reviewing reports and taking database backups.
+The catalog-split, career-goals, and planner-split migrations are idempotent
+and must not run automatically at application startup.
+
 ## Deploy
 
 **Frontend (Vercel):** build `npm run build`, output `dist`, set `VITE_API_URL=https://preyeahh.onrender.com`.

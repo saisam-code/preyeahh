@@ -28,7 +28,7 @@ const opportunitySchema = new mongoose.Schema(
     cost: { type: String, default: "", maxlength: 500 },
     description: { type: String, default: "", maxlength: 3000 },
     isActive: { type: Boolean, default: true, index: true },
-    dedupeKey: { type: String, required: true, unique: true, index: true },
+    dedupeKey: { type: String, required: true, unique: true },
   },
   { timestamps: true }
 );

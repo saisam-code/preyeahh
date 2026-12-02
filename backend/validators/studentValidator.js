@@ -20,6 +20,7 @@ export const institutionAssociationRules = [
 
 export const changeGoalRules = [
   body("goalTitle").isString().trim().notEmpty().isLength({ max: 120 }),
+  body("roleId").optional({ values: "falsy" }).isMongoId().withMessage("Invalid career role id"),
   body("type").optional().isIn(["PRIMARY", "ALTERNATIVE", "EXPLORING", "INTEREST"]),
   body("status").optional().isIn(["ACTIVE", "PAUSED", "COMPLETED", "ABANDONED"]),
   body("origin").optional().isIn(["DISCOVERY", "CHILDHOOD_DREAM", "CURRENT_GOAL", "SWITCH_TARGET"]),

@@ -1,4 +1,10 @@
 import axios from "axios";
+import {
+  clearSessionAuthCaches,
+  getSessionValue,
+  publishAuthChange,
+  setSessionValue,
+} from "./sessionState.js";
 
 const configuredApiBase = import.meta.env.VITE_API_URL;
 const API_BASE = import.meta.env.PROD
@@ -14,27 +20,39 @@ const api = axios.create({
 });
 
 let accessToken = null;
+let csrfTokenPromise = null;
+
+export async function ensureCsrfToken() {
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = axios
+      .get(`${API_BASE}/auth/csrf`, { withCredentials: true })
+      .then(({ data }) => data.data.csrfToken)
+      .catch((error) => {
+        csrfTokenPromise = null;
+        throw error;
+      });
+  }
+  return csrfTokenPromise;
+}
 
 export function setAccessToken(token) {
   accessToken = token;
-  if (token) localStorage.setItem("pp_access_token", token);
-  else localStorage.removeItem("pp_access_token");
+  setSessionValue("pp_access_token", token);
 }
 
 export function getAccessToken() {
   if (accessToken) return accessToken;
-  const stored = localStorage.getItem("pp_access_token");
+  const stored = getSessionValue("pp_access_token");
   if (stored) accessToken = stored;
   return accessToken;
 }
 
 export function setActiveRole(role) {
-  if (role) localStorage.setItem("pp_active_role", role);
-  else localStorage.removeItem("pp_active_role");
+  setSessionValue("pp_active_role", role);
 }
 
 export function getActiveRole() {
-  return localStorage.getItem("pp_active_role");
+  return getSessionValue("pp_active_role");
 }
 
 api.interceptors.request.use((config) => {
@@ -45,9 +63,17 @@ api.interceptors.request.use((config) => {
 
 let refreshPromise = null;
 
+export function clearAuthSession({ broadcast = false, action = "logout" } = {}) {
+  accessToken = null;
+  refreshPromise = null;
+  clearSessionAuthCaches();
+  if (broadcast) publishAuthChange(action);
+}
+
 async function performRefresh() {
   const role = getActiveRole();
   if (!role) throw new Error("No active role to refresh");
+  const csrfToken = await ensureCsrfToken();
 
   const path =
     role === "admin" ? "/admin/refresh" :
@@ -55,7 +81,10 @@ async function performRefresh() {
     role === "parent" ? "/auth/extended/parent/refresh" :
     role === "institution" ? "/auth/extended/institution/refresh" :
     "/students/refresh";
-  const { data } = await axios.post(`${API_BASE}${path}`, {}, { withCredentials: true });
+  const { data } = await axios.post(`${API_BASE}${path}`, {}, {
+    withCredentials: true,
+    headers: { "X-CSRF-Token": csrfToken },
+  });
 
   setAccessToken(data.data.accessToken);
   return data.data.accessToken;
@@ -81,8 +110,7 @@ api.interceptors.response.use(
         original.headers.Authorization = `Bearer ${newToken}`;
         return api(original);
       } catch {
-        setAccessToken(null);
-        setActiveRole(null);
+        clearAuthSession({ broadcast: true });
       }
     }
 

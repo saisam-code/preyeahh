@@ -8,6 +8,7 @@ import {
   generateAdaptiveSchedule,
   addCareerGoal,
   addExamDeadline,
+  addMilestone,
   submitReview,
 } from "../controllers/plannerController.js";
 import { protect, authorize } from "../middleware/auth.js";
@@ -24,6 +25,7 @@ router.delete("/tasks/:taskId", deleteTask);
 router.post("/generate-schedule", generateAdaptiveSchedule);
 router.post("/goals", addCareerGoal);
 router.post("/deadlines", addExamDeadline);
+router.post("/milestones", addMilestone);
 router.post("/reviews", submitReview);
 
 export default router;

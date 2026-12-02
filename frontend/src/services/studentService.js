@@ -1,4 +1,5 @@
 import api from "./api.js";
+import { getCachedStudentGoals, saveStudentGoal } from "./plannerEntityCache.js";
 
 export function createParentLinkCode() {
   return api.post("/students/parent-link-code").then((r) => r.data.data);
@@ -21,11 +22,11 @@ export function recordInterest(roleId, committed) {
 }
 
 export function getStudentGoals() {
-  return api.get("/students/goals").then((r) => r.data.data);
+  return getCachedStudentGoals();
 }
 
 export function changeStudentGoal(payload) {
-  return api.post("/students/goals", payload).then((r) => r.data.data);
+  return saveStudentGoal(payload);
 }
 
 // ── AI learning profile ──

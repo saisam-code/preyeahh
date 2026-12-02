@@ -56,7 +56,7 @@ export const loginParent = asyncHandler(async (req, res) => {
     throw ApiError.unauthorized("Invalid email or password");
   }
 
-  const accessToken = issueTokens(res, parent, "parent");
+  const accessToken = issueTokens(res, parent, "parent", { sessionOnly: req.body.sessionOnly === true });
   res.status(200).json(
     new ApiResponse(200, { user: parent.toSafeJSON(), accessToken }, "Logged in as Parent")
   );
@@ -87,7 +87,7 @@ export const refreshParent = asyncHandler(async (req, res) => {
     throw ApiError.unauthorized("Refresh token version revoked. Please log in again.");
   }
 
-  const accessToken = issueTokens(res, parent, "parent");
+  const accessToken = issueTokens(res, parent, "parent", { sessionOnly: decoded.sessionOnly === true });
   res.status(200).json(new ApiResponse(200, { accessToken }, "Token refreshed"));
 });
 
@@ -258,7 +258,7 @@ export const loginInstitution = asyncHandler(async (req, res) => {
     throw ApiError.forbidden(`Institution access is ${inst.status}. Only APPROVED institutions may log in.`);
   }
 
-  const accessToken = issueTokens(res, inst, "institution");
+  const accessToken = issueTokens(res, inst, "institution", { sessionOnly: req.body.sessionOnly === true });
   res.status(200).json(
     new ApiResponse(200, { user: inst.toSafeJSON(), accessToken }, "Logged in as Institution")
   );
@@ -293,7 +293,7 @@ export const refreshInstitution = asyncHandler(async (req, res) => {
     throw ApiError.unauthorized("Refresh token version revoked. Please log in again.");
   }
 
-  const accessToken = issueTokens(res, inst, "institution");
+  const accessToken = issueTokens(res, inst, "institution", { sessionOnly: decoded.sessionOnly === true });
   res.status(200).json(new ApiResponse(200, { accessToken }, "Token refreshed"));
 });
 

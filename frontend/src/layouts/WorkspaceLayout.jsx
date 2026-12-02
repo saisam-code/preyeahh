@@ -20,6 +20,10 @@ export default function WorkspaceLayout({ roleLabel, homePath, navItems, hideSid
   const [collapsed, setCollapsed] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const navIsActive = (item, routeIsActive) => {
+    const [path, hash] = item.to.split("#");
+    return hash ? location.pathname === path && location.hash === `#${hash}` : routeIsActive;
+  };
 
   useEffect(() => {
     setQuickMenuOpen(false);
@@ -62,7 +66,7 @@ export default function WorkspaceLayout({ roleLabel, homePath, navItems, hideSid
                   end={item.end}
                   title={item.label}
                   aria-label={item.label}
-                  className={({ isActive }) => `workspace-sidebar-link${isActive ? " active" : ""}`}
+                  className={({ isActive }) => `workspace-sidebar-link${navIsActive(item, isActive) ? " active" : ""}`}
                 >
                   <Icon aria-hidden="true" />
                   <span className="workspace-sidebar-label">{item.label}</span>
@@ -141,7 +145,7 @@ export default function WorkspaceLayout({ roleLabel, homePath, navItems, hideSid
                     key={item.to}
                     to={item.to}
                     end={item.end}
-                    className={({ isActive }) => `workspace-quick-link${isActive ? " active" : ""}`}
+                    className={({ isActive }) => `workspace-quick-link${navIsActive(item, isActive) ? " active" : ""}`}
                     onClick={() => setQuickMenuOpen(false)}
                   >
                     <Icon aria-hidden="true" />

@@ -2,13 +2,11 @@ import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import {
   FaCalendarCheck,
-  FaPlus,
   FaBolt,
   FaClock,
   FaCheck,
   FaTrash,
   FaCalendarDays,
-  FaBullseye,
   FaFlag,
   FaChartLine,
   FaRotate,
@@ -20,17 +18,15 @@ import {
 } from "react-icons/fa6";
 import {
   getStudentPlan,
-  addPlannerTask,
   togglePlannerTask,
   deletePlannerTask,
   generateAdaptiveSchedule,
-  addCareerGoal,
-  addExamDeadline,
 } from "../services/plannerService.js";
-import { addStudentProject } from "../services/studentDevelopmentService.js";
-import { TASK_CATEGORIES } from "../constants/educationStages.js";
-
-const CATEGORIES = TASK_CATEGORIES;
+import { getStudentGoals } from "../services/studentService.js";
+import { getStudentProjects } from "../services/studentDevelopmentService.js";
+import { usePlannerEntities } from "../context/QuickAddContext.jsx";
+import { getPlannerTabView } from "./PersonalCareerPlanner.logic.js";
+import { notifyPlannerUpdated, subscribePlannerUpdates } from "../services/plannerEntityCache.js";
 
 const VIEWS = [
   { id: "today", label: "Today" },
@@ -47,44 +43,29 @@ export default function PersonalCareerPlanner() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("today");
   const [generating, setGenerating] = useState(false);
-
-  // New task form state
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [taskTitle, setTaskTitle] = useState("");
-  const [taskCategory, setTaskCategory] = useState("Skill development");
-  const [taskPriority, setTaskPriority] = useState("Medium");
-  const [taskDate, setTaskDate] = useState(() => new Date().toISOString().split("T")[0]);
-  const [taskStart] = useState("18:00");
-  const [taskDuration, setTaskDuration] = useState(45);
-
-  // New Goal modal
-  const [showGoalModal, setShowGoalModal] = useState(false);
-  const [newGoalTitle, setNewGoalTitle] = useState("");
-  const [newGoalType, setNewGoalType] = useState("Alternative");
-  const [newGoalTimeline, setNewGoalTimeline] = useState("3 years");
-
-  // New Deadline modal
-  const [showDeadlineModal, setShowDeadlineModal] = useState(false);
-  const [showProjectModal, setShowProjectModal] = useState(false);
-  const [projectForm, setProjectForm] = useState({
-    title: "",
-    description: "",
-    careerRelevance: "",
-    skillsUsed: "",
-    projectType: "Personal",
-    liveUrl: "",
-    repoUrl: "",
-    isPublicOnPortfolio: false,
-  });
-  const [deadlineTitle, setDeadlineTitle] = useState("");
-  const [deadlineCategory, setDeadlineCategory] = useState("University Exam");
-  const [deadlineDate, setDeadlineDate] = useState("");
+  const { goals: sharedGoals, projects: sharedProjects } = usePlannerEntities();
 
   const loadPlan = async () => {
     try {
       setLoading(true);
-      const data = await getStudentPlan();
-      setPlan(data);
+      const [data, goals, projects] = await Promise.all([
+        getStudentPlan(),
+        getStudentGoals(),
+        getStudentProjects(),
+      ]);
+      const goalTypes = { PRIMARY: "Primary", ALTERNATIVE: "Alternative", EXPLORING: "Exploring", INTEREST: "Exploring" };
+      const canonicalGoals = goals.map((goal) => ({
+        ...goal,
+        title: goal.goalTitle,
+        goalType: goalTypes[goal.type] || "Exploring",
+        status: goal.status === "ACTIVE" ? "Active" : goal.status,
+        targetTimeline: goal.type === "PRIMARY" ? "3 years" : "Explore and compare",
+      }));
+      setPlan({
+        ...data,
+        goals: canonicalGoals.length ? canonicalGoals : data.goals || [],
+        projects,
+      });
     } catch {
       toast.error("Could not load career planner");
     } finally {
@@ -95,6 +76,8 @@ export default function PersonalCareerPlanner() {
   useEffect(() => {
     loadPlan();
   }, []);
+
+  useEffect(() => subscribePlannerUpdates(() => loadPlan()), []);
 
   const handleToggle = async (taskId) => {
     try {
@@ -119,103 +102,6 @@ export default function PersonalCareerPlanner() {
       toast.success("Task removed");
     } catch {
       toast.error("Failed to delete task");
-    }
-  };
-
-  const handleAddTask = async (e) => {
-    e.preventDefault();
-    if (!taskTitle.trim()) return toast.error("Task title required");
-
-    try {
-      const newTask = await addPlannerTask({
-        title: taskTitle.trim(),
-        category: taskCategory,
-        priority: taskPriority,
-        scheduledDate: taskDate,
-        startTime: taskStart,
-        durationMinutes: Number(taskDuration),
-      });
-      setPlan((prev) => ({ ...prev, tasks: [...prev.tasks, newTask] }));
-      setShowAddModal(false);
-      setTaskTitle("");
-      toast.success("Activity scheduled");
-    } catch {
-      toast.error("Error creating task");
-    }
-  };
-
-  const handleCreateGoal = async (e) => {
-    e.preventDefault();
-    if (!newGoalTitle.trim()) return toast.error("Goal title is required");
-    try {
-      const g = await addCareerGoal({
-        title: newGoalTitle.trim(),
-        goalType: newGoalType,
-        targetTimeline: newGoalTimeline,
-      });
-      setPlan((prev) => ({
-        ...prev,
-        goals: [...(prev.goals || []), g],
-        primaryCareer: newGoalType === "Primary" ? newGoalTitle.trim() : prev.primaryCareer,
-      }));
-      setShowGoalModal(false);
-      setNewGoalTitle("");
-      toast.success("Career goal added!");
-    } catch {
-      toast.error("Failed to add goal");
-    }
-  };
-
-  const handleCreateDeadline = async (e) => {
-    e.preventDefault();
-    if (!deadlineTitle.trim() || !deadlineDate) return toast.error("Title and date required");
-    try {
-      const d = await addExamDeadline({
-        title: deadlineTitle.trim(),
-        category: deadlineCategory,
-        date: deadlineDate,
-      });
-      setPlan((prev) => ({ ...prev, deadlines: [...(prev.deadlines || []), d] }));
-      setShowDeadlineModal(false);
-      setDeadlineTitle("");
-      toast.success("Deadline saved");
-    } catch {
-      toast.error("Failed to save deadline");
-    }
-  };
-
-  const handleCreateProject = async (event) => {
-    event.preventDefault();
-    if (!projectForm.title.trim()) return toast.error("Project title is required");
-    try {
-      const project = await addStudentProject({
-        title: projectForm.title.trim(),
-        description: projectForm.description.trim(),
-        careerRelevance: projectForm.careerRelevance.trim(),
-        skillsUsed: projectForm.skillsUsed.split(",").map((skill) => skill.trim()).filter(Boolean),
-        projectType: projectForm.projectType,
-        liveUrl: projectForm.liveUrl.trim(),
-        repoUrl: projectForm.repoUrl.trim(),
-        isPublicOnPortfolio: projectForm.isPublicOnPortfolio,
-      });
-      setPlan((previous) => ({
-        ...previous,
-        projects: [project, ...(previous.projects || [])],
-      }));
-      setShowProjectModal(false);
-      setProjectForm({
-        title: "",
-        description: "",
-        careerRelevance: "",
-        skillsUsed: "",
-        projectType: "Personal",
-        liveUrl: "",
-        repoUrl: "",
-        isPublicOnPortfolio: false,
-      });
-      toast.success("Project or proof record added.");
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Could not add project.");
     }
   };
 
@@ -248,6 +134,17 @@ export default function PersonalCareerPlanner() {
     weekDates.push(cur.toISOString().slice(0, 10));
   }
   const weekTasks = plan?.tasks?.filter((t) => weekDates.includes(t.scheduledDate)) || [];
+  const activeView = getPlannerTabView(activeTab);
+  const displayGoals = sharedGoals?.length
+    ? sharedGoals.map((goal) => ({
+      ...goal,
+      title: goal.goalTitle,
+      goalType: { PRIMARY: "Primary", ALTERNATIVE: "Alternative", EXPLORING: "Exploring", INTEREST: "Exploring" }[goal.type] || "Exploring",
+      status: goal.status === "ACTIVE" ? "Active" : goal.status,
+      targetTimeline: goal.type === "PRIMARY" ? "3 years" : "Explore and compare",
+    }))
+    : plan?.goals || [];
+  const displayProjects = sharedProjects ?? plan?.projects ?? [];
 
   // Month calculation (all days of current month)
   const daysInMonth = new Date(ty, tm, 0).getDate();
@@ -285,34 +182,6 @@ export default function PersonalCareerPlanner() {
             style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}
           >
             <FaBolt /> {generating ? "Generating..." : "AI Adaptive Timetable"}
-          </button>
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => setShowAddModal(true)}
-            style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}
-          >
-            <FaPlus /> Add Task
-          </button>
-          <button
-            className="btn btn-outline btn-sm"
-            onClick={() => setShowDeadlineModal(true)}
-            style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}
-          >
-            <FaCalendarCheck /> Add Deadline
-          </button>
-          <button
-            className="btn btn-outline btn-sm"
-            onClick={() => setShowGoalModal(true)}
-            style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}
-          >
-            <FaBullseye /> Add Goal
-          </button>
-          <button
-            className="btn btn-outline btn-sm"
-            onClick={() => setShowProjectModal(true)}
-            style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}
-          >
-            <FaAward /> Add Proof
           </button>
         </div>
       </div>
@@ -360,66 +229,61 @@ export default function PersonalCareerPlanner() {
       {/* ── TAB CONTENTS ── */}
       {loading ? (
         <div className="empty"><p>Loading planner...</p></div>
-      ) : activeTab === "today" || activeTab === "week" ? (
+      ) : activeView === "proof" ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <div>
+            <h3 style={{ margin: 0 }}>Build & Proof</h3>
+            <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>
+              Keep projects and experiment evidence connected to career goals.
+            </p>
+          </div>
+
+          {displayProjects.length === 0 && (plan?.experiments || []).length === 0 ? (
+            <div className="empty" style={{ padding: "3rem 1rem", textAlign: "center", border: "1px solid var(--border)", borderRadius: "var(--radius)", background: "var(--surface)" }}>
+              <FaAward style={{ fontSize: "var(--font-size-3xl)", color: "var(--text-muted)", marginBottom: "0.75rem" }} />
+              <h4 style={{ margin: "0 0 0.25rem" }}>No proof records yet</h4>
+              <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Use Quick Add to add a project or start a career experiment.</p>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: "0.75rem" }}>
+              {displayProjects.map((project) => (
+                <div key={project._id} style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "1rem", background: "var(--surface)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+                    <strong>{project.title}</strong>
+                    <span className="branch-tag">{project.projectType}</span>
+                  </div>
+                  {project.description && <p style={{ margin: "0.35rem 0", color: "var(--text-dim)", fontSize: "var(--font-size-sm)" }}>{project.description}</p>}
+                  {project.careerRelevance && <div style={{ color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Career relevance: {project.careerRelevance}</div>}
+                  {project.skillsUsed?.length > 0 && <div style={{ color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Skills: {project.skillsUsed.join(", ")}</div>}
+                  <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.5rem", fontSize: "var(--font-size-sm)" }}>
+                    {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">Live project</a>}
+                    {project.repoUrl && <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">Repository</a>}
+                    {project.isPublicOnPortfolio && <span style={{ color: "var(--success)" }}>Explicitly public</span>}
+                  </div>
+                </div>
+              ))}
+              {(plan?.experiments || []).map((experiment) => (
+                <div key={experiment._id} style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "1rem", background: "var(--surface)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+                    <strong>{experiment.experimentTitle}</strong>
+                    <span className="branch-tag">{experiment.status.replaceAll("_", " ")}</span>
+                  </div>
+                  {experiment.reflectionNotes && <p style={{ margin: "0.35rem 0", color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>{experiment.reflectionNotes}</p>}
+                  {experiment.skillsGained?.length > 0 && <div style={{ color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Skills gained: {experiment.skillsGained.join(", ")}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : activeView === "schedule" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           {((activeTab === "today" ? todayTasks : weekTasks)).length === 0 ? (
             <div className="empty" style={{ padding: "3rem 1rem", textAlign: "center", background: "var(--surface)", borderRadius: "var(--radius)", border: "1px solid var(--border)" }}>
               <FaCalendarDays style={{ fontSize: "var(--font-size-3xl)", color: "var(--text-muted)", marginBottom: "0.75rem" }} />
               <h4 style={{ margin: "0 0 0.25rem" }}>{activeTab === "today" ? "No tasks scheduled for today" : "No tasks scheduled for the next 7 days"}</h4>
               <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "var(--font-size-sm)" }}>
-                Click <strong>AI Adaptive Timetable</strong> to generate your weekly plan or <strong>Add Task</strong> above.
+                Click <strong>AI Adaptive Timetable</strong> to generate your weekly plan or use <strong>Quick Add</strong> to schedule an activity.
               </p>
-            </div>
-          ) : activeTab === "proof" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
-                <div>
-                  <h3 style={{ margin: 0 }}>Build & Proof</h3>
-                  <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>
-                    Keep projects and experiment evidence connected to career goals.
-                  </p>
-                </div>
-                <button className="btn btn-primary btn-sm" onClick={() => setShowProjectModal(true)}>
-                  <FaPlus /> Add Project or Proof
-                </button>
-              </div>
-
-              {(plan?.projects || []).length === 0 && (plan?.experiments || []).length === 0 ? (
-                <div className="empty" style={{ padding: "3rem 1rem", textAlign: "center", border: "1px solid var(--border)", borderRadius: "var(--radius)", background: "var(--surface)" }}>
-                  <FaAward style={{ fontSize: "var(--font-size-3xl)", color: "var(--text-muted)", marginBottom: "0.75rem" }} />
-                  <h4 style={{ margin: "0 0 0.25rem" }}>No proof records yet</h4>
-                  <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Add a project or complete a career experiment to document demonstrated ability.</p>
-                </div>
-              ) : (
-                <div style={{ display: "grid", gap: "0.75rem" }}>
-                  {(plan?.projects || []).map((project) => (
-                    <div key={project._id} style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "1rem", background: "var(--surface)" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
-                        <strong>{project.title}</strong>
-                        <span className="branch-tag">{project.projectType}</span>
-                      </div>
-                      {project.description && <p style={{ margin: "0.35rem 0", color: "var(--text-dim)", fontSize: "var(--font-size-sm)" }}>{project.description}</p>}
-                      {project.careerRelevance && <div style={{ color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Career relevance: {project.careerRelevance}</div>}
-                      {project.skillsUsed?.length > 0 && <div style={{ color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Skills: {project.skillsUsed.join(", ")}</div>}
-                      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.5rem", fontSize: "var(--font-size-sm)" }}>
-                        {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">Live project</a>}
-                        {project.repoUrl && <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">Repository</a>}
-                        {project.isPublicOnPortfolio && <span style={{ color: "var(--success)" }}>Explicitly public</span>}
-                      </div>
-                    </div>
-                  ))}
-                  {(plan?.experiments || []).map((experiment) => (
-                    <div key={experiment._id} style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "1rem", background: "var(--surface)" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
-                        <strong>{experiment.experimentTitle}</strong>
-                        <span className="branch-tag">{experiment.status.replaceAll("_", " ")}</span>
-                      </div>
-                      {experiment.reflectionNotes && <p style={{ margin: "0.35rem 0", color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>{experiment.reflectionNotes}</p>}
-                      {experiment.skillsGained?.length > 0 && <div style={{ color: "var(--text-muted)", fontSize: "var(--font-size-sm)" }}>Skills gained: {experiment.skillsGained.join(", ")}</div>}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           ) : (
             (activeTab === "today" ? todayTasks : weekTasks).map((t) => (

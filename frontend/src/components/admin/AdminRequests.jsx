@@ -44,7 +44,7 @@ const emptyRoleForm = {
   overview: "", steps: "", skills: "", resources: "",
 };
 
-export default function AdminRequests({ onNavigate }) {
+export default function AdminRequests({ onNavigate, guideMode = false }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -182,7 +182,7 @@ export default function AdminRequests({ onNavigate }) {
           </p>
         </div>
 
-        {requests.length > 0 && (
+        {requests.length > 0 && !guideMode && (
           <button className="btn btn-outline btn-xs" style={{ color: "var(--error)" }} onClick={handleClearAll}>
             <FaTrash /> Dismiss All
           </button>
@@ -359,13 +359,15 @@ export default function AdminRequests({ onNavigate }) {
                       {/* Actions — ACCEPT + DISMISS */}
                       <td style={{ textAlign: "right" }}>
                         <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
-                          <button
-                            className="btn btn-primary btn-xs"
-                            onClick={() => openAcceptModal(r)}
-                            title="Accept this request and create the role"
-                          >
-                            <FaCircleCheck /> Accept
-                          </button>
+                          {!guideMode && (
+                            <button
+                              className="btn btn-primary btn-xs"
+                              onClick={() => openAcceptModal(r)}
+                              title="Accept this request and create the role"
+                            >
+                              <FaCircleCheck /> Accept
+                            </button>
+                          )}
                           <button
                             className="btn btn-outline btn-xs"
                             style={{ color: "var(--error)", borderColor: "var(--error)" }}

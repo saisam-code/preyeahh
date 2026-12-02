@@ -12,6 +12,12 @@ const adminSchema = new mongoose.Schema(
       trim: true,
     },
     password: { type: String, required: [true, "Password is required"], minlength: 6, select: false },
+    adminSubrole: {
+      type: String,
+      enum: ["super", "content_reviewer", "moderator", "support"],
+      default: "super",
+      index: true,
+    },
     refreshTokenVersion: { type: Number, default: 0, select: false },
   },
   { timestamps: true }
@@ -33,6 +39,7 @@ adminSchema.methods.toSafeJSON = function () {
     name: this.name,
     email: this.email,
     role: "admin",
+    adminSubrole: this.adminSubrole,
     createdAt: this.createdAt,
   };
 };

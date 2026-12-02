@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { setAccessToken, setActiveRole } from "../services/api.js";
 import api from "../services/api.js";
+import { setAuthSessionOnly } from "../services/sessionState.js";
 
 export default function GoogleCallback() {
   const navigate = useNavigate();
@@ -31,6 +32,7 @@ export default function GoogleCallback() {
         const params = new URLSearchParams(fragment);
         const token = params.get("token");
         const role = params.get("role") || "student";
+        const sessionOnly = params.get("sessionOnly") === "1";
 
         if (!token) {
           // Clean up any stale token from a previous attempt
@@ -44,6 +46,7 @@ export default function GoogleCallback() {
         }
 
         // Store the application's access token temporarily to fetch /me
+        setAuthSessionOnly(sessionOnly);
         setAccessToken(token);
         setActiveRole(role);
 

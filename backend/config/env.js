@@ -6,6 +6,9 @@ import logger from "../utils/logger.js";
  */
 export function validateEnv() {
   const isProd = process.env.NODE_ENV === "production";
+  const dbName = process.env.USER_DB_NAME || "preyeah";
+  const resourceDbName = process.env.RESOURCE_DB_NAME || "preyeah_resources";
+  const resourceMongoUri = process.env.RESOURCE_MONGO_URI || process.env.MONGO_URI;
 
   const criticalVars = [
     "MONGO_URI",
@@ -22,6 +25,15 @@ export function validateEnv() {
     missingCritical.forEach((k) => logger.error(`  - ${k} is required but not set`));
     logger.error("Please configure them in your .env or server environment.");
     logger.error("=================================================");
+    process.exit(1);
+  }
+
+  if (
+    process.env.MONGO_URI &&
+    resourceMongoUri === process.env.MONGO_URI &&
+    dbName === resourceDbName
+  ) {
+    logger.error("[config] USER_DB_NAME and RESOURCE_DB_NAME must be different.");
     process.exit(1);
   }
 

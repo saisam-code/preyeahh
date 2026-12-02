@@ -13,7 +13,11 @@
     "test": "node --test",
     "create-admin": "node scripts/createAdmin.js",
     "migrate": "node migrations/2026-xx-explore-restructure.js",
-    "restore-github": "node migrations/2026-restore-github-resources.js"
+    "restore-github": "node migrations/2026-restore-github-resources.js",
+    "migrate:catalog-split": "node scripts/migrateCatalogSplit.js",
+    "migrate:career-goals": "node scripts/migrateCareerGoals.js",
+    "migrate:planner-split": "node scripts/migratePlannerSplit.js",
+    "verify:catalog-references": "node scripts/verifyCatalogReferences.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

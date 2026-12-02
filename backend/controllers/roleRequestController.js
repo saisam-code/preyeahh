@@ -2,6 +2,35 @@ import RoleRequest from "../models/RoleRequest.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import Role from "../models/Role.js";
+import RoleInterest from "../models/RoleInterest.js";
+import MentorshipConversation from "../models/MentorshipConversation.js";
+import { InstitutionMembership } from "../models/Institution.js";
+import { getGuideRoleQuery } from "../utils/guideScope.js";
+
+async function getGuideRequestFilter(guide) {
+  const roles = await Role.find(getGuideRoleQuery(guide)).select("_id title").lean();
+  const roleIds = roles.map((role) => role._id);
+  const [roleInterestStudents, mentorshipStudents, memberStudents] = await Promise.all([
+    roleIds.length ? RoleInterest.distinct("student", { role: { $in: roleIds } }) : [],
+    MentorshipConversation.distinct("studentId", { guideId: guide._id, status: { $ne: "ARCHIVED" } }),
+    guide.guideType === "INSTITUTION" && guide.institutionId
+      ? InstitutionMembership.distinct("student", { institution: guide.institutionId, status: "ACTIVE" })
+      : [],
+  ]);
+  const linkedStudentIds = [...new Set([
+    ...roleInterestStudents.map(String),
+    ...mentorshipStudents.map(String),
+    ...memberStudents.map(String),
+  ])];
+  return {
+    $or: [
+      { roleName: { $in: roles.map((role) => role.title) } },
+      { acceptedRole: { $in: roles.map((role) => role._id) } },
+      ...(linkedStudentIds.length ? [{ student: { $in: linkedStudentIds } }] : []),
+    ],
+  };
+}
 
 /**
  * POST /api/role-requests
@@ -27,12 +56,11 @@ export const createRoleRequest = asyncHandler(async (req, res) => {
   res.status(201).json(new ApiResponse(201, request, "Request submitted! Admin will review it."));
 });
 
-// GET /api/role-requests — admin sees all, guide sees own-branch only
+// GET /api/role-requests — guides see requests linked to assigned roles or students.
 export const listRoleRequests = asyncHandler(async (req, res) => {
   const filter = { status: "pending" };
-  // Guides can only see requests for their own branch
-  if (req.user.role === "guide" && req.user.branch) {
-    filter.branch = req.user.branch.toUpperCase();
+  if (req.user.role === "guide") {
+    Object.assign(filter, await getGuideRequestFilter(req.user.doc));
   }
   const requests = await RoleRequest.find(filter)
     .populate("student", "name email branch isVerified")
@@ -42,13 +70,20 @@ export const listRoleRequests = asyncHandler(async (req, res) => {
 
 // PATCH /api/role-requests/:id/dismiss — admin, mirrors dismissRequest()
 export const dismissRoleRequest = asyncHandler(async (req, res) => {
-  const request = await RoleRequest.findByIdAndUpdate(req.params.id, { status: "dismissed" }, { new: true });
+  const filter = { _id: req.params.id, status: "pending" };
+  if (req.user.role === "guide") {
+    Object.assign(filter, await getGuideRequestFilter(req.user.doc));
+  }
+  const request = await RoleRequest.findOneAndUpdate(filter, { status: "dismissed" }, { new: true });
   if (!request) throw ApiError.notFound("Role request not found");
   res.status(200).json(new ApiResponse(200, request, "Request dismissed"));
 });
 
 // PATCH /api/role-requests/:id/accept — admin accepts request and links the newly created role
 export const acceptRoleRequest = asyncHandler(async (req, res) => {
+  if (req.user.role === "guide") {
+    throw ApiError.forbidden("Only administrators can add requested roles to the catalog");
+  }
   const { roleId } = req.body;
   const request = await RoleRequest.findById(req.params.id).populate("student", "name email");
   if (!request) throw ApiError.notFound("Role request not found");

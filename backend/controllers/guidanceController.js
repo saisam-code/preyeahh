@@ -3,16 +3,23 @@ import Role from "../models/Role.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
-import { assertGuideOwnsContent, contributorSnapshot, recordContentEdit } from "../utils/contentAuthorization.js";
+import { contributorSnapshot, recordContentEdit } from "../utils/contentAuthorization.js";
+import { getGuideRoleQuery, requireGuideRole } from "../utils/guideScope.js";
 
 // GET /api/guidance?branch=CSE&role=<id> — public, powers admin/guide guidance tables
 export const getGuidance = asyncHandler(async (req, res) => {
   const filter = {};
-  if (req.query.branch) {
+  if (req.user?.role === "guide") {
+    const assignedRoleIds = (await Role.find(getGuideRoleQuery(req.user.doc)).distinct("_id")).map(String);
+    if (req.query.role && !assignedRoleIds.includes(String(req.query.role))) {
+      throw ApiError.forbidden("This role is not assigned to your guide account");
+    }
+    filter.role = { $in: assignedRoleIds };
+  } else if (req.query.branch) {
     const b = req.query.branch.toUpperCase();
     filter.branch = b === "ALL" ? "All" : { $in: [b, "All"] };
   }
-  if (req.query.role) filter.role = req.query.role;
+  if (req.query.role && req.user?.role !== "guide") filter.role = req.query.role;
   const entries = await Guidance.find(filter).sort({ createdAt: 1 });
   res.status(200).json(new ApiResponse(200, entries, "Guidance fetched"));
 });
@@ -26,17 +33,18 @@ export const getGuidance = asyncHandler(async (req, res) => {
 export const getGuidanceForRole = asyncHandler(async (req, res) => {
   const role = await Role.findById(req.params.roleId);
   if (!role) throw ApiError.notFound("Role not found");
+  if (req.user?.role === "guide") requireGuideRole(req.user.doc, role);
 
   const [roleRoadmap, branchRoadmap] = await Promise.all([
     Guidance.find({ role: role._id }).sort({ createdAt: 1 }),
-    Guidance.find({ role: null, branch: { $in: [role.branch, "All"] } }).sort({ createdAt: 1 }),
+    Guidance.find({ role: null, branch: req.user?.role === "guide" ? "All" : { $in: [role.branch, "All"] } }).sort({ createdAt: 1 }),
   ]);
 
   res.status(200).json(new ApiResponse(200, { roleRoadmap, branchRoadmap }, "Roadmap fetched"));
 });
 
 /**
- * POST /api/guidance — admin (any branch) or approved guide (own branch only).
+ * POST /api/guidance — guides create role-linked plans for assigned roles.
  */
 export const createGuidance = asyncHandler(async (req, res) => {
   const { title, points, overview = "", resources = [], durationWeeks = 4 } = req.body;
@@ -44,13 +52,17 @@ export const createGuidance = asyncHandler(async (req, res) => {
   const roleId = req.body.role || null;
 
   if (req.user.role === "guide") {
-    branch = req.user.branch;
+    if (!roleId) throw ApiError.forbidden("Guidance plans created by guides must be linked to an assigned role");
   }
 
+  let role = null;
   if (roleId) {
-    const role = await Role.findById(roleId);
+    role = await Role.findById(roleId);
     if (!role) throw ApiError.notFound("Role not found");
-    if (role.branch !== branch) {
+    if (req.user.role === "guide") {
+      requireGuideRole(req.user.doc, role);
+      branch = role.branch;
+    } else if (role.branch !== branch) {
       throw ApiError.badRequest("Role-specific guidance must match the entry's branch");
     }
   }
@@ -72,11 +84,13 @@ export const updateGuidance = asyncHandler(async (req, res) => {
   const entry = await Guidance.findById(req.params.id);
   if (!entry) throw ApiError.notFound("Guidance entry not found");
 
+  let assignedRole = null;
   if (req.user.role === "guide") {
-    if (entry.branch !== req.user.branch) {
-      throw ApiError.forbidden("You can only edit guidance entries in your own branch");
-    }
-    assertGuideOwnsContent(entry, req.user);
+    const targetRoleId = req.body.role === undefined ? entry.role : req.body.role;
+    if (!targetRoleId) throw ApiError.forbidden("Guides can only edit role-linked guidance plans");
+    assignedRole = await Role.findById(targetRoleId);
+    if (!assignedRole) throw ApiError.notFound("Role not found");
+    requireGuideRole(req.user.doc, assignedRole);
     delete req.body.branch;
   }
 
@@ -85,7 +99,10 @@ export const updateGuidance = asyncHandler(async (req, res) => {
     if (req.body[f] !== undefined) entry[f] = req.body[f];
   });
 
-  if (entry.role) {
+  if (req.user.role === "guide") {
+    entry.role = assignedRole._id;
+    entry.branch = assignedRole.branch;
+  } else if (entry.role) {
     const role = await Role.findById(entry.role);
     if (!role) throw ApiError.notFound("Role not found");
     if (role.branch !== entry.branch) {

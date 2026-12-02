@@ -20,6 +20,8 @@ const studentGoalSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    careerRoleId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
+    careerTitleSnapshot: { type: String, default: "", trim: true },
     goalTitle: {
       type: String,
       required: true,

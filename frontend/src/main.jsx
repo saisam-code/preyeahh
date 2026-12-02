@@ -8,6 +8,7 @@ import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { BranchProvider } from "./context/BranchContext.jsx";
 import "./index.css";
+import "./ui/ui.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
